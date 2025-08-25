@@ -1,0 +1,16 @@
+version: "3.7"
+
+services:
+  cart:
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on:
+      - product-service
+    environment:
+      - CONFIG_FILE=/config/values.yaml
+
+  product-service:
+    image: gitlab-registry.ozon.dev/go/classroom-20/students/homework-draft/products:latest
+    ports:
+      - "8082:8082"
