@@ -47,9 +47,19 @@ func New(opts Opts) (*ProductService, error) {
 	}
 
 	baseTransport := http.DefaultTransport
-	rt := &roud_trippers.AuthTransport{
+	authed := &roud_trippers.AuthTransport{
 		Token: opts.Token,
 		Base:  baseTransport,
+	}
+
+	rt := &roud_trippers.RetryTransport{
+		Base:       authed,
+		MaxRetries: 3,
+		RetryStatuses: map[int]struct{}{
+			420: {},
+			429: {},
+		},
+		Delay: 150 * time.Millisecond,
 	}
 
 	return &ProductService{
