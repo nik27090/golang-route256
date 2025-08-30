@@ -1,7 +1,7 @@
 package middlewares
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -20,8 +20,20 @@ func Logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		startTime := time.Now()
-		log.Printf("Request: %s %s", r.Method, r.URL.Path)
+
+		slog.Info("request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"remote", r.RemoteAddr,
+		)
+
 		next.ServeHTTP(sw, r)
-		log.Printf("Response: %s %s -> %d (%s)", r.Method, r.URL.Path, sw.status, time.Since(startTime))
+
+		slog.Info("response",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", sw.status,
+			"duration", time.Since(startTime).Milliseconds(),
+		)
 	})
 }

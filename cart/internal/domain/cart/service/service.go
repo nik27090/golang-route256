@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
@@ -18,7 +19,7 @@ type Repository interface {
 
 type ProductService interface {
 	GetOneProductBySku(ctx context.Context, sku uint64) (*model.Product, error)
-	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]*model.Product, error)
+	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error)
 }
 
 type CartService struct {
@@ -30,13 +31,13 @@ func New(repository Repository, productService ProductService) *CartService {
 	return &CartService{repository: repository, productService: productService}
 }
 
-func (cs *CartService) AddItemToCart(ctx context.Context, item *model.Item) error {
+func (cs *CartService) AddItemToCart(ctx context.Context, item model.Item) error {
 	_, err := cs.productService.GetOneProductBySku(ctx, item.SkuID)
 	if err != nil {
 		return err
 	}
 
-	if err := cs.repository.AddItem(ctx, *item); err != nil {
+	if err := cs.repository.AddItem(ctx, item); err != nil {
 		return err
 	}
 	return nil
@@ -62,11 +63,13 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 		}
 
 		if item.Count > math.MaxUint32 {
+			slog.Error("count overflow", "count", item.Count)
 			return nil, fmt.Errorf("count overflow: %d", item.Count)
 		}
 		count := uint32(item.Count) // #nosec G115 — проверку на переполнение сделали выше
 
 		if p.Sku > math.MaxInt64 {
+			slog.Error("sku overflow", "sku", p.Sku)
 			return nil, fmt.Errorf("sku overflow: %d", p.Sku)
 		}
 		s := int64(p.Sku) // #nosec G115 — проверку на переполнение сделали выше
@@ -86,11 +89,7 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 }
 
 func (cs *CartService) ClearCartByUserID(ctx context.Context, userID uint64) error {
-	err := cs.repository.DeleteItemsByUserID(ctx, userID)
-	if err != nil {
-		return err
-	}
-	return nil
+	return cs.repository.DeleteItemsByUserID(ctx, userID)
 }
 
 func (cs *CartService) DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error {

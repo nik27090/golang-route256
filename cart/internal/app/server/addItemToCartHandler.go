@@ -13,6 +13,9 @@ import (
 func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 	var request dto.AddItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		if Write413IfTooLarge(w, err) {
+			return
+		}
 		WriteError(w, http.StatusBadRequest, "Invalid JSON body")
 		return
 	}
@@ -41,7 +44,7 @@ func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 		Count:  uint64(request.Count),
 	}
 
-	if err := s.cartService.AddItemToCart(r.Context(), &item); err != nil {
+	if err := s.cartService.AddItemToCart(r.Context(), item); err != nil {
 		if errors.Is(err, model.ErrProductNotFound) {
 			WriteError(w, http.StatusPreconditionFailed, "SKU должен существовать в сервисе product-service")
 			return

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -37,7 +38,7 @@ func New(opts Opts) (*ProductService, error) {
 		opts.Timeout = time.Second * 5
 	}
 	if opts.Host == "" || opts.Port <= 0 {
-		return nil, fmt.Errorf("host and port are required")
+		return nil, errors.New("host and port are required")
 	}
 
 	hostPort := net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port))
@@ -102,7 +103,7 @@ func (c *ProductService) GetOneProductBySku(ctx context.Context, sku uint64) (*m
 	}
 }
 
-func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]*model.Product, error) {
+func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error) {
 	u := *c.baseURL
 	u.Path = strings.TrimRight(c.baseURL.Path, "/") + "/product"
 
@@ -111,7 +112,7 @@ func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterS
 		q.Set("count", strconv.Itoa(count))
 	}
 	if startAfterSku > 0 {
-		q.Set("start_after_sku", strconv.FormatUint(uint64(startAfterSku), 10))
+		q.Set("start_after_sku", strconv.FormatUint(startAfterSku, 10))
 	}
 	u.RawQuery = q.Encode()
 
@@ -133,21 +134,9 @@ func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterS
 		return nil, fmt.Errorf("product-service unexpected status %d", resp.StatusCode)
 	}
 
-	var products []struct {
-		Name  string `json:"name"`
-		Price int32  `json:"price"`
-		Sku   int64  `json:"sku"`
-	}
+	var products []model.Product
 	if err := json.NewDecoder(resp.Body).Decode(&products); err != nil {
 		return nil, err
 	}
-	result := make([]*model.Product, 0, len(products))
-	for i, p := range products {
-		result[i] = &model.Product{
-			Name:  p.Name,
-			Price: uint32(p.Price),
-			Sku:   uint64(p.Sku),
-		}
-	}
-	return result, nil
+	return products, nil
 }

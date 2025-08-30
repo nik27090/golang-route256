@@ -2,8 +2,10 @@ package app
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"route256/cart/internal/app/server"
 	"route256/cart/internal/domain/cart/repository"
 	cartService "route256/cart/internal/domain/cart/service"
@@ -11,6 +13,8 @@ import (
 	"route256/cart/internal/infra/config"
 	"route256/cart/internal/infra/http/middlewares"
 	"time"
+
+	"github.com/pkg/errors"
 )
 
 type App struct {
@@ -18,11 +22,18 @@ type App struct {
 	server http.Server
 }
 
+const maxRequestBodyBytes int64 = 1 << 20
+
 func NewApp(configPath string) (*App, error) {
 	c, err := config.LoadConfig(configPath)
 	if err != nil {
-		return nil, fmt.Errorf("config.LoadConfig: %w", err)
+		return nil, errors.Wrap(err, "config.LoadConfig")
 	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
+	slog.SetDefault(logger)
 
 	app := &App{config: c}
 	app.server.Handler = app.bootstrapHandlers()
@@ -38,7 +49,7 @@ func (app *App) ListenAndServe() error {
 		return err
 	}
 
-	fmt.Printf("cart listening on http://%s\n", address)
+	slog.Info("cart listening", "addr", address)
 
 	return app.server.Serve(l)
 }
@@ -66,5 +77,7 @@ func (app *App) bootstrapHandlers() http.Handler {
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.DeleteItemHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart", s.ClearCartHandler)
 
-	return middlewares.Logging(mux)
+	limited := middlewares.BodyLimit(maxRequestBodyBytes)(mux)
+
+	return middlewares.Logging(limited)
 }

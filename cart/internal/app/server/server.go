@@ -12,7 +12,7 @@ const (
 )
 
 type CartService interface {
-	AddItemToCart(ctx context.Context, item *model.Item) error
+	AddItemToCart(ctx context.Context, item model.Item) error
 	ClearCartByUserID(ctx context.Context, userID uint64) error
 	DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error
 	GetCart(ctx context.Context, userID uint64) (*dto.CartResponse, error)

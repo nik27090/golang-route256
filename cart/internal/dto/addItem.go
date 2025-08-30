@@ -14,9 +14,9 @@ const (
 )
 
 type AddItemRequest struct {
-	UserID int64  `json:"user_id" validate:"gt=0"`  // > 0
-	SkuID  int64  `json:"sku_id"  validate:"gt=0"`  // > 0
-	Count  uint32 `json:"count"    validate:"gt=0"` // > 0
+	UserID int64 `json:"user_id" validate:"gt=0"`  // > 0
+	SkuID  int64 `json:"sku_id"  validate:"gt=0"`  // > 0
+	Count  int32 `json:"count"    validate:"gt=0"` // > 0
 }
 
 func (r AddItemRequest) Validate() *model.HTTPError {
