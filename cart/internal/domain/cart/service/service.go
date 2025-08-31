@@ -10,6 +10,7 @@ import (
 	"sort"
 )
 
+//go:generate minimock -i Repository -o ./minimock/repositoryMock.go -n RepositoryMock
 type Repository interface {
 	AddItem(ctx context.Context, item model.Item) error
 	GetItemsByUserID(ctx context.Context, userID uint64) ([]model.Item, error)
@@ -17,6 +18,7 @@ type Repository interface {
 	DeleteItemsByUserID(ctx context.Context, userID uint64) error
 }
 
+//go:generate minimock -i ProductService -o ./minimock/productServiceMock.go -n ProductServiceMock
 type ProductService interface {
 	GetOneProductBySku(ctx context.Context, sku uint64) (*model.Product, error)
 	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error)
