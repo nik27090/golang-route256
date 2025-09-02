@@ -1,5 +1,5 @@
 service:
-  host: localhost
+  host: 0.0.0.0
   port: 8080
   workers: 5
 
@@ -8,7 +8,7 @@ jaeger:
   port: 6831
 
 product_service:
-  host: localhost
+  host: product-service
   port: 8082
   token: testToken
   limit: 10
