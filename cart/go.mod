@@ -2,8 +2,6 @@ module route256/cart
 
 go 1.23.0
 
-toolchain go1.24.5
-
 require (
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/gojuno/minimock/v3 v3.4.6

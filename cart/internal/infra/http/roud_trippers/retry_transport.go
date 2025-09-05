@@ -15,6 +15,7 @@ type RetryTransport struct {
 	Delay         time.Duration
 }
 
+//nolint:gocognit,gocyclo
 func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	var bodyBytes []byte
 	if req.Body != nil && req.GetBody == nil {
