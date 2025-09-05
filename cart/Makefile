@@ -27,3 +27,8 @@ cover:
 	  $(PKGS_UNDER_TEST)
 	@echo "coverage summary:"
 	@go tool cover -func=coverage.out | tail -n1
+
+.PHONY: bench
+bench:
+	@echo "Running benchmarks"
+	go test ./internal/domain/cart/repository -bench=. -benchmem -benchtime=3s
