@@ -55,7 +55,7 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 	}
 
 	resp := dto.CartResponse{
-		Items: make([]dto.CartItems, 0, len(items)),
+		Items: make([]dto.CartItem, 0, len(items)),
 	}
 	var total uint64
 	for _, item := range items {
@@ -75,7 +75,7 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 			return nil, fmt.Errorf("sku overflow: %d", p.Sku)
 		}
 		s := int64(p.Sku) // #nosec G115 — проверку на переполнение сделали выше
-		resp.Items = append(resp.Items, dto.CartItems{
+		resp.Items = append(resp.Items, dto.CartItem{
 			Sku:   s,
 			Name:  p.Name,
 			Count: count,

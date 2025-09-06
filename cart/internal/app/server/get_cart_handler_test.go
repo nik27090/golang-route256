@@ -68,7 +68,7 @@ func TestGetCartHandler(t *testing.T) {
 			path: "/user/7/cart",
 			mock: func(cs *server_test.CartServiceMock) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(7)).Return(&dto.CartResponse{
-					Items: []dto.CartItems{
+					Items: []dto.CartItem{
 						{Sku: 1, Name: "A", Count: 2, Price: 10},
 						{Sku: 2, Name: "B", Count: 1, Price: 20},
 					},

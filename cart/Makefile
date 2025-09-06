@@ -8,7 +8,7 @@ bindir:
 .PHONY: build
 build: bindir
 	@echo "build cart"
-	docker-compose up --build
+	docker-compose up -d --build
 
 PKGS_UNDER_TEST := ./internal/app/server ./internal/domain/cart/repository ./internal/domain/cart/service
 COVERPKG := ./internal/app/server,./internal/domain/cart/repository,./internal/domain/cart/service
@@ -32,3 +32,14 @@ cover:
 bench:
 	@echo "Running benchmarks"
 	go test ./internal/domain/cart/repository -bench=. -benchmem -benchtime=3s
+
+.PHONY: down
+down:
+	@echo "Stopping containers..."
+	docker-compose down
+
+.PHONY: e2e
+e2e: build
+	@echo "Running e2e tests..."
+	go test -tags=e2e ./e2e/tests -count=1 -v
+	@$(MAKE) down
