@@ -8,23 +8,23 @@ import (
 	"golang.org/x/net/context"
 	"testing"
 
-	e2e_client_cart "route256/cart/e2e/clients/cart"
+	e2eClientCart "route256/cart/e2e/clients/cart"
 )
 
-type Suite struct {
+type cartSuite struct {
 	suite.Suite
 
 	ctx context.Context
 
-	cartClient *e2e_client_cart.Client
+	cartClient *e2eClientCart.Client
 }
 
 func TestSuite(t *testing.T) {
-	suite.RunNamedSuite(t, "Cart service e2e", new(Suite))
+	suite.RunNamedSuite(t, "Cart service e2e", new(cartSuite))
 }
 
-func (s *Suite) BeforeAll(t provider.T) {
+func (s *cartSuite) BeforeAll(t provider.T) {
 	s.ctx = context.Background()
 
-	s.cartClient = e2e_client_cart.NewClient("http://localhost:8080")
+	s.cartClient = e2eClientCart.NewClient("http://localhost:8080")
 }

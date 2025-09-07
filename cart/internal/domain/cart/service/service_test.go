@@ -26,8 +26,8 @@ func TestCartService_AddItemToCart(t *testing.T) {
 		{
 			name: "ok",
 			prepare: func(td testDeps) {
-				td.ProductService.GetOneProductBySkuMock.Return(&model.Product{Sku: 10, Name: "P", Price: 100}, nil)
-				td.Repository.AddItemMock.Return(nil)
+				td.productService.GetOneProductBySkuMock.Return(&model.Product{Sku: 10, Name: "P", Price: 100}, nil)
+				td.repository.AddItemMock.Return(nil)
 			},
 			arg: model.Item{UserID: 1, SkuID: 10, Count: 2},
 			err: nil,
@@ -35,7 +35,7 @@ func TestCartService_AddItemToCart(t *testing.T) {
 		{
 			name: "product not found",
 			prepare: func(td testDeps) {
-				td.ProductService.GetOneProductBySkuMock.Return(nil, model.ErrCartNotFound)
+				td.productService.GetOneProductBySkuMock.Return(nil, model.ErrCartNotFound)
 			},
 			arg: model.Item{UserID: 1, SkuID: 2, Count: 2},
 			err: model.ErrCartNotFound,
@@ -43,8 +43,8 @@ func TestCartService_AddItemToCart(t *testing.T) {
 		{
 			name: "repo add failed",
 			prepare: func(td testDeps) {
-				td.ProductService.GetOneProductBySkuMock.Return(&model.Product{Name: "A", Price: 500, Sku: 3}, nil)
-				td.Repository.AddItemMock.Return(dbDownErr)
+				td.productService.GetOneProductBySkuMock.Return(&model.Product{Name: "A", Price: 500, Sku: 3}, nil)
+				td.repository.AddItemMock.Return(dbDownErr)
 			},
 			arg: model.Item{UserID: 2, SkuID: 3, Count: 1},
 			err: dbDownErr,
@@ -60,7 +60,7 @@ func TestCartService_AddItemToCart(t *testing.T) {
 			tt.prepare(td)
 
 			ctx := context.Background()
-			err := td.SUT.AddItemToCart(ctx, tt.arg)
+			err := td.sut.AddItemToCart(ctx, tt.arg)
 			if tt.err == nil {
 				require.NoError(t, err)
 			} else {
@@ -83,11 +83,11 @@ func TestCartService_GetCart(t *testing.T) {
 			name:   "ok two items, sorted, total",
 			userID: 42,
 			prepare: func(td testDeps) {
-				td.Repository.GetItemsByUserIDMock.Return([]model.Item{
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{
 					{UserID: 42, SkuID: 2, Count: 1},
 					{UserID: 42, SkuID: 1, Count: 3},
 				}, nil)
-				td.ProductService.GetOneProductBySkuMock.Set(func(_ context.Context, sku uint64) (*model.Product, error) {
+				td.productService.GetOneProductBySkuMock.Set(func(_ context.Context, sku uint64) (*model.Product, error) {
 					switch sku {
 					case 1:
 						return &model.Product{Sku: 1, Name: "A", Price: 10}, nil
@@ -111,7 +111,7 @@ func TestCartService_GetCart(t *testing.T) {
 			name:   "empty -> not found",
 			userID: 100,
 			prepare: func(td testDeps) {
-				td.Repository.GetItemsByUserIDMock.Return([]model.Item{}, nil)
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{}, nil)
 			},
 			check: func(t *testing.T, resp *dto.CartResponse, err error) {
 				require.Error(t, err)
@@ -123,8 +123,8 @@ func TestCartService_GetCart(t *testing.T) {
 			name:   "count overflow",
 			userID: 42,
 			prepare: func(td testDeps) {
-				td.Repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 42, SkuID: 1001, Count: uint64(math.MaxUint32) + 1}}, nil)
-				td.ProductService.GetOneProductBySkuMock.Return(&model.Product{Sku: 1001, Name: "A", Price: 10}, nil)
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 42, SkuID: 1001, Count: uint64(math.MaxUint32) + 1}}, nil)
+				td.productService.GetOneProductBySkuMock.Return(&model.Product{Sku: 1001, Name: "A", Price: 10}, nil)
 			},
 			check: func(t *testing.T, resp *dto.CartResponse, err error) {
 				require.Error(t, err)
@@ -142,7 +142,7 @@ func TestCartService_GetCart(t *testing.T) {
 			td := newTestDeps(t)
 			tt.prepare(td)
 
-			resp, err := td.SUT.GetCart(ctx, tt.userID)
+			resp, err := td.sut.GetCart(ctx, tt.userID)
 			tt.check(t, resp, err)
 		})
 	}
@@ -153,11 +153,11 @@ func TestCartService_DeleteAndClear_OK(t *testing.T) {
 	td := newTestDeps(t)
 	ctx := context.Background()
 
-	td.Repository.DeleteItemMock.Return(nil)
-	td.Repository.DeleteItemsByUserIDMock.Return(nil)
+	td.repository.DeleteItemMock.Return(nil)
+	td.repository.DeleteItemsByUserIDMock.Return(nil)
 
-	assert.NoError(t, td.SUT.DeleteItemFromCart(ctx, 1, 2))
-	assert.NoError(t, td.SUT.ClearCartByUserID(ctx, 1))
+	assert.NoError(t, td.sut.DeleteItemFromCart(ctx, 1, 2))
+	assert.NoError(t, td.sut.ClearCartByUserID(ctx, 1))
 }
 
 func TestCartService_DeleteAndClear_Failed(t *testing.T) {
@@ -166,9 +166,9 @@ func TestCartService_DeleteAndClear_Failed(t *testing.T) {
 	ctx := context.Background()
 	dbDownErr := errors.New("db down")
 
-	td.Repository.DeleteItemMock.Return(dbDownErr)
-	td.Repository.DeleteItemsByUserIDMock.Return(dbDownErr)
+	td.repository.DeleteItemMock.Return(dbDownErr)
+	td.repository.DeleteItemsByUserIDMock.Return(dbDownErr)
 
-	assert.ErrorIs(t, td.SUT.DeleteItemFromCart(ctx, 1, 2), dbDownErr)
-	assert.ErrorIs(t, td.SUT.ClearCartByUserID(ctx, 1), dbDownErr)
+	assert.ErrorIs(t, td.sut.DeleteItemFromCart(ctx, 1, 2), dbDownErr)
+	assert.ErrorIs(t, td.sut.ClearCartByUserID(ctx, 1), dbDownErr)
 }

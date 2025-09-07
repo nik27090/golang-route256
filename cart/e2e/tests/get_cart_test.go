@@ -8,10 +8,10 @@ import (
 	"math"
 	"math/rand"
 	"net/http"
-	e2e_asserts "route256/cart/e2e/asserts"
+	e2eAsserts "route256/cart/e2e/asserts"
 )
 
-func (s *Suite) TestGetListSuccess(t provider.T) {
+func (s *cartSuite) TestGetListSuccess(t provider.T) {
 	t.Parallel()
 
 	t.Title("Успешное получение содержимого корзины")
@@ -35,15 +35,15 @@ func (s *Suite) TestGetListSuccess(t provider.T) {
 		t.WithNewStep("Проверка что корзина пуста", func(sCtx provider.StepCtx) {
 			cart, statusCode := s.cartClient.GetCart(ctx, sCtx, userID)
 
-			e2e_asserts.StatusCode(sCtx, http.StatusNotFound, statusCode)
-			e2e_asserts.EmptyCart(sCtx, cart)
+			e2eAsserts.StatusCode(sCtx, http.StatusNotFound, statusCode)
+			e2eAsserts.EmptyCart(sCtx, cart)
 		})
 
 		t.WithNewStep("Наполнение корзины SKU", func(sCtx provider.StepCtx) {
 			for _, sku := range skuList {
 				statusCode := s.cartClient.AddItem(ctx, sCtx, userID, sku, 1)
 
-				e2e_asserts.StatusCode(sCtx, http.StatusOK, statusCode)
+				e2eAsserts.StatusCode(sCtx, http.StatusOK, statusCode)
 			}
 		})
 	})
@@ -51,8 +51,8 @@ func (s *Suite) TestGetListSuccess(t provider.T) {
 	t.WithNewStep("Получение содержимого корзины", func(sCtx provider.StepCtx) {
 		cart, statusCode := s.cartClient.GetCart(ctx, sCtx, userID)
 
-		e2e_asserts.StatusCode(sCtx, http.StatusOK, statusCode)
-		e2e_asserts.NotEmptyCart(sCtx, cart)
+		e2eAsserts.StatusCode(sCtx, http.StatusOK, statusCode)
+		e2eAsserts.NotEmptyCart(sCtx, cart)
 		sCtx.Assert().Len(cart.Items, len(skuList), "Ожидается соответствие количества товаров в корзине")
 	})
 }

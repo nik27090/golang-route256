@@ -21,7 +21,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 		name      string
 		url       string
 		body      any
-		mock      func(s *Suite)
+		mock      func(s *suite)
 		wantCode  int
 		wantError string
 	}{
@@ -29,8 +29,8 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name: "OK",
 			url:  "/user/42/cart/100500",
 			body: payload{Count: 2},
-			mock: func(s *Suite) {
-				s.CartServiceMock.AddItemToCartMock.Expect(
+			mock: func(s *suite) {
+				s.cartServiceMock.AddItemToCartMock.Expect(
 					minimock.AnyContext,
 					model.Item{UserID: 42, SkuID: 100500, Count: 2},
 				).Return(nil)
@@ -41,7 +41,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name:      "bad user id",
 			url:       "/user/abc/cart/100500",
 			body:      payload{Count: 2},
-			mock:      func(*Suite) {},
+			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
 			wantError: "Invalid User ID",
 		},
@@ -49,7 +49,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name:      "bad sku id",
 			url:       "/user/42/cart/xyz",
 			body:      payload{Count: 2},
-			mock:      func(*Suite) {},
+			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
 			wantError: "Invalid Sku ID",
 		},
@@ -57,7 +57,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name:      "validation: zero count",
 			url:       "/user/42/cart/100500",
 			body:      payload{Count: 0},
-			mock:      func(*Suite) {},
+			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
 			wantError: "Количество должно быть натуральным числом (больше нуля)",
 		},
@@ -65,8 +65,8 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name: "product not found -> 412",
 			url:  "/user/42/cart/777",
 			body: payload{Count: 1},
-			mock: func(s *Suite) {
-				s.CartServiceMock.AddItemToCartMock.Expect(
+			mock: func(s *suite) {
+				s.cartServiceMock.AddItemToCartMock.Expect(
 					minimock.AnyContext,
 					model.Item{UserID: 42, SkuID: 777, Count: 1},
 				).Return(model.ErrProductNotFound)
@@ -78,8 +78,8 @@ func TestAddItemToCartHandler(t *testing.T) {
 			name: "internal error",
 			url:  "/user/42/cart/888",
 			body: payload{Count: 3},
-			mock: func(s *Suite) {
-				s.CartServiceMock.AddItemToCartMock.Expect(
+			mock: func(s *suite) {
+				s.cartServiceMock.AddItemToCartMock.Expect(
 					minimock.AnyContext,
 					model.Item{UserID: 42, SkuID: 888, Count: 3},
 				).Return(errors.New("db down"))
@@ -94,16 +94,16 @@ func TestAddItemToCartHandler(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			s := NewSuite(t)
+			s := newSuite(t)
 			tc.mock(s)
 
-			rr := DoJSON(s.Mux, http.MethodPost, tc.url, tc.body)
+			rr := doJSON(s.mux, http.MethodPost, tc.url, tc.body)
 
 			if tc.wantError == "" {
 				require.Equal(t, tc.wantCode, rr.Code)
 				return
 			}
-			AssertJSONError(t, rr, tc.wantCode, tc.wantError)
+			assertJSONError(t, rr, tc.wantCode, tc.wantError)
 		})
 	}
 }

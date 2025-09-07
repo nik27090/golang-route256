@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	server_test "route256/cart/internal/app/server/minimock"
+	csMock "route256/cart/internal/app/server/minimock"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
 	"testing"
@@ -21,23 +21,23 @@ func TestGetCartHandler(t *testing.T) {
 	tests := []struct {
 		name  string
 		path  string
-		mock  func(cs *server_test.CartServiceMock)
+		mock  func(cs *csMock.CartServiceMock)
 		check func(t *testing.T, rr *httptest.ResponseRecorder)
 	}{
 		{
 			name: "bad user_id: not a number",
 			path: "/user/abc/cart",
-			mock: func(_ *server_test.CartServiceMock) {},
+			mock: func(_ *csMock.CartServiceMock) {},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				AssertJSONError(t, rr, http.StatusBadRequest, "Invalid User ID")
+				assertJSONError(t, rr, http.StatusBadRequest, "Invalid User ID")
 			},
 		},
 		{
 			name: "bad user_id: < 1",
 			path: "/user/0/cart",
-			mock: func(_ *server_test.CartServiceMock) {},
+			mock: func(_ *csMock.CartServiceMock) {},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				AssertJSONError(
+				assertJSONError(
 					t, rr, http.StatusBadRequest,
 					"Идентификатор пользователя должен быть натуральным числом (больше нуля)\n",
 				)
@@ -46,27 +46,27 @@ func TestGetCartHandler(t *testing.T) {
 		{
 			name: "cart not found -> 404",
 			path: "/user/42/cart",
-			mock: func(cs *server_test.CartServiceMock) {
+			mock: func(cs *csMock.CartServiceMock) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(42)).Return(nil, model.ErrCartNotFound)
 			},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				AssertJSONError(t, rr, http.StatusNotFound, "Cart not found")
+				assertJSONError(t, rr, http.StatusNotFound, "Cart not found")
 			},
 		},
 		{
 			name: "service error -> 500",
 			path: "/user/42/cart",
-			mock: func(cs *server_test.CartServiceMock) {
+			mock: func(cs *csMock.CartServiceMock) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(42)).Return(nil, errors.New("boom"))
 			},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				AssertJSONError(t, rr, http.StatusInternalServerError, "Cannot get cart")
+				assertJSONError(t, rr, http.StatusInternalServerError, "Cannot get cart")
 			},
 		},
 		{
 			name: "ok -> 200 with body",
 			path: "/user/7/cart",
-			mock: func(cs *server_test.CartServiceMock) {
+			mock: func(cs *csMock.CartServiceMock) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(7)).Return(&dto.CartResponse{
 					Items: []dto.CartItem{
 						{Sku: 1, Name: "A", Count: 2, Price: 10},
@@ -102,10 +102,10 @@ func TestGetCartHandler(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			suite := NewSuite(t)
-			tt.mock(suite.CartServiceMock)
+			suite := newSuite(t)
+			tt.mock(suite.cartServiceMock)
 
-			rr := DoJSON(suite.Mux, http.MethodGet, tt.path, nil)
+			rr := doJSON(suite.mux, http.MethodGet, tt.path, nil)
 			tt.check(t, rr)
 		})
 	}
