@@ -3,11 +3,12 @@ package service_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
 	"testing"
+
+	"github.com/gojuno/minimock/v3"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -87,16 +88,8 @@ func TestCartService_GetCart(t *testing.T) {
 					{UserID: 42, SkuID: 2, Count: 1},
 					{UserID: 42, SkuID: 1, Count: 3},
 				}, nil)
-				td.productService.GetOneProductBySkuMock.Set(func(_ context.Context, sku uint64) (*model.Product, error) {
-					switch sku {
-					case 1:
-						return &model.Product{Sku: 1, Name: "A", Price: 10}, nil
-					case 2:
-						return &model.Product{Sku: 2, Name: "B", Price: 20}, nil
-					default:
-						return nil, fmt.Errorf("unexpected sku: %d", sku)
-					}
-				})
+				td.productService.GetOneProductBySkuMock.When(minimock.AnyContext, 1).Then(&model.Product{Sku: 1, Name: "A", Price: 10}, nil)
+				td.productService.GetOneProductBySkuMock.When(minimock.AnyContext, 2).Then(&model.Product{Sku: 2, Name: "B", Price: 20}, nil)
 			},
 			check: func(t *testing.T, resp *dto.CartResponse, err error) {
 				require.NoError(t, err)
