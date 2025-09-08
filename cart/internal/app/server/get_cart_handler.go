@@ -26,7 +26,7 @@ func (s *Server) GetCartHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "Cannot add item to cart")
+		WriteError(w, http.StatusInternalServerError, "Cannot get cart")
 		return
 	}
 

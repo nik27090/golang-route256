@@ -10,6 +10,7 @@ import (
 	"sort"
 )
 
+//go:generate minimock -i route256/cart/internal/domain/cart/service.Repository -o ./minimock/repository_mock.go -n RepositoryMock -p service_test
 type Repository interface {
 	AddItem(ctx context.Context, item model.Item) error
 	GetItemsByUserID(ctx context.Context, userID uint64) ([]model.Item, error)
@@ -17,6 +18,7 @@ type Repository interface {
 	DeleteItemsByUserID(ctx context.Context, userID uint64) error
 }
 
+//go:generate minimock -i route256/cart/internal/domain/cart/service.ProductService -o ./minimock/product_service_mock.go -n ProductServiceMock -p service_test
 type ProductService interface {
 	GetOneProductBySku(ctx context.Context, sku uint64) (*model.Product, error)
 	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error)
@@ -53,7 +55,7 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 	}
 
 	resp := dto.CartResponse{
-		Items: make([]dto.CartItems, 0, len(items)),
+		Items: make([]dto.CartItem, 0, len(items)),
 	}
 	var total uint64
 	for _, item := range items {
@@ -73,7 +75,7 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 			return nil, fmt.Errorf("sku overflow: %d", p.Sku)
 		}
 		s := int64(p.Sku) // #nosec G115 — проверку на переполнение сделали выше
-		resp.Items = append(resp.Items, dto.CartItems{
+		resp.Items = append(resp.Items, dto.CartItem{
 			Sku:   s,
 			Name:  p.Name,
 			Count: count,
@@ -93,9 +95,5 @@ func (cs *CartService) ClearCartByUserID(ctx context.Context, userID uint64) err
 }
 
 func (cs *CartService) DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error {
-	err := cs.repository.DeleteItem(ctx, userID, skuID)
-	if err != nil {
-		return err
-	}
-	return nil
+	return cs.repository.DeleteItem(ctx, userID, skuID)
 }

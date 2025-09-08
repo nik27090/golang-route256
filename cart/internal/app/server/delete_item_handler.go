@@ -30,7 +30,7 @@ func (s *Server) DeleteItemHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.cartService.DeleteItemFromCart(r.Context(), uint64(request.UserID), uint64(request.SkuID)); err != nil {
-		WriteError(w, http.StatusInternalServerError, "Cannot item in cart")
+		WriteError(w, http.StatusInternalServerError, "Cannot delete item in cart")
 		return
 	}
 

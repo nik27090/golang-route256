@@ -11,6 +11,7 @@ const (
 	SkuID  = "sku_id"
 )
 
+//go:generate minimock -i CartService -o ./minimock/cart_service_mock.go -n CartServiceMock -p server_test
 type CartService interface {
 	AddItemToCart(ctx context.Context, item model.Item) error
 	ClearCartByUserID(ctx context.Context, userID uint64) error
