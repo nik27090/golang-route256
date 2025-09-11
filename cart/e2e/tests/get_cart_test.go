@@ -3,8 +3,8 @@
 package e2e_tests
 
 import (
+	"context"
 	"github.com/ozontech/allure-go/pkg/framework/provider"
-	"golang.org/x/net/context"
 	"math"
 	"math/rand"
 	"net/http"

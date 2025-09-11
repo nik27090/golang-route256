@@ -3,9 +3,9 @@
 package e2e_tests
 
 import (
+	"context"
 	"github.com/ozontech/allure-go/pkg/framework/provider"
 	"github.com/ozontech/allure-go/pkg/framework/suite"
-	"golang.org/x/net/context"
 	"testing"
 
 	e2eClientCart "route256/cart/e2e/clients/cart"

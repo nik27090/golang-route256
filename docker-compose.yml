@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  loms:
+    build:
+      context: ./loms
+      dockerfile: Dockerfile
+    container_name: loms
+    ports:
+      - "8083:8083"
+      - "8084:8084"
+    environment:
+      - CONFIG_FILE=/config/values.yaml
+      - STOCKS_FILE=/config/stock-data.json
+
+  cart:
+    build:
+      context: ./cart
+      dockerfile: Dockerfile
+    container_name: cart
+    ports:
+      - "8080:8080"
+    environment:
+      - CONFIG_FILE=/config/values.yaml
+    depends_on:
+      - loms
+      - product-service
+
+  product-service:
+    image: gitlab-registry.ozon.dev/go/classroom-20/students/homework-draft/products:latest
+    container_name: product-service
+    ports:
+      - "8082:8082"

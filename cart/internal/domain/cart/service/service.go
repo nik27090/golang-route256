@@ -7,6 +7,7 @@ import (
 	"math"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	"route256/cart/pkg/loms/v1"
 	"sort"
 )
 
@@ -24,13 +25,20 @@ type ProductService interface {
 	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error)
 }
 
+//go:generate minimock -i route256/cart/internal/domain/cart/service.LomsClientInterface -o ./minimock/loms_client_mock.go -n LomsClientInterfaceMock -p service_test
+type LomsClientInterface interface {
+	OrderCreate(ctx context.Context, userID int64, items []loms.Item) (int64, error)
+	StocksInfo(ctx context.Context, sku int64) (uint32, error)
+}
+
 type CartService struct {
 	repository     Repository
 	productService ProductService
+	lomsClient     LomsClientInterface
 }
 
-func New(repository Repository, productService ProductService) *CartService {
-	return &CartService{repository: repository, productService: productService}
+func New(repository Repository, productService ProductService, lomsClient LomsClientInterface) *CartService {
+	return &CartService{repository: repository, productService: productService, lomsClient: lomsClient}
 }
 
 func (cs *CartService) AddItemToCart(ctx context.Context, item model.Item) error {
@@ -39,10 +47,27 @@ func (cs *CartService) AddItemToCart(ctx context.Context, item model.Item) error
 		return err
 	}
 
-	if err := cs.repository.AddItem(ctx, item); err != nil {
+	availableItemCount, err := cs.lomsClient.StocksInfo(ctx, int64(item.SkuID)) // #nosec G115
+	if err != nil {
 		return err
 	}
-	return nil
+
+	items, err := cs.repository.GetItemsByUserID(ctx, item.UserID)
+	if err != nil {
+		return err
+	}
+	currentCount := uint64(0)
+	for _, it := range items {
+		if it.SkuID == item.SkuID {
+			currentCount += it.Count
+			break
+		}
+	}
+	if currentCount+item.Count > uint64(availableItemCount) {
+		return model.ErrStockOverflow
+	}
+
+	return cs.repository.AddItem(ctx, item)
 }
 
 func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartResponse, error) {
@@ -96,4 +121,39 @@ func (cs *CartService) ClearCartByUserID(ctx context.Context, userID uint64) err
 
 func (cs *CartService) DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error {
 	return cs.repository.DeleteItem(ctx, userID, skuID)
+}
+
+func (cs *CartService) Checkout(ctx context.Context, userID int64) (int64, error) {
+	items, err := cs.repository.GetItemsByUserID(ctx, uint64(userID))
+	if err != nil {
+		return 0, err
+	}
+	if len(items) == 0 {
+		return 0, model.ErrCartNotFound
+	}
+
+	lomsItems := toDtoItems(items)
+
+	orderID, err := cs.lomsClient.OrderCreate(ctx, userID, lomsItems)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := cs.repository.DeleteItemsByUserID(ctx, uint64(userID)); err != nil {
+		slog.Error("delete items by user id", "user_id", userID, "error", err)
+	}
+
+	return orderID, nil
+}
+
+func toDtoItems(items []model.Item) []loms.Item {
+	lomsItems := make([]loms.Item, 0, len(items))
+	for _, it := range items {
+		lomsItems = append(lomsItems, loms.Item{
+			Sku:   int64(it.SkuID),  // #nosec G115
+			Count: uint32(it.Count), // #nosec G115
+		})
+	}
+
+	return lomsItems
 }

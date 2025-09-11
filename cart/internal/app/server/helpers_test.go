@@ -32,6 +32,7 @@ func newSuite(t *testing.T) *suite {
 	mux.HandleFunc("POST /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.AddItemToCartHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.DeleteItemHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart", s.ClearCartHandler)
+	mux.HandleFunc("POST  /checkout/{"+server.UserID+"}", s.CheckoutHandler)
 
 	return &suite{
 		t:               t,

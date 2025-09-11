@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
@@ -49,7 +50,12 @@ func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusPreconditionFailed, "SKU должен существовать в сервисе product-service")
 			return
 		}
+		if errors.Is(err, model.ErrStockOverflow) {
+			WriteError(w, http.StatusPreconditionFailed, "Невозможно добавить товара по количеству больше, чем есть в стоках")
+			return
+		}
 
+		slog.Error("add items by user id", "user_id", userID, "item", item, "error", err)
 		WriteError(w, http.StatusInternalServerError, "Cannot add item to cart")
 		return
 	}

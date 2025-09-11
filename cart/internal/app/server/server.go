@@ -17,6 +17,7 @@ type CartService interface {
 	ClearCartByUserID(ctx context.Context, userID uint64) error
 	DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error
 	GetCart(ctx context.Context, userID uint64) (*dto.CartResponse, error)
+	Checkout(ctx context.Context, userID int64) (int64, error)
 }
 
 type Server struct {

@@ -26,6 +26,12 @@ type CartServiceMock struct {
 	beforeAddItemToCartCounter uint64
 	AddItemToCartMock          mCartServiceMockAddItemToCart
 
+	funcCheckout          func(ctx context.Context, userID int64) (i1 int64, err error)
+	inspectFuncCheckout   func(ctx context.Context, userID int64)
+	afterCheckoutCounter  uint64
+	beforeCheckoutCounter uint64
+	CheckoutMock          mCartServiceMockCheckout
+
 	funcClearCartByUserID          func(ctx context.Context, userID uint64) (err error)
 	inspectFuncClearCartByUserID   func(ctx context.Context, userID uint64)
 	afterClearCartByUserIDCounter  uint64
@@ -55,6 +61,9 @@ func NewCartServiceMock(t minimock.Tester) *CartServiceMock {
 
 	m.AddItemToCartMock = mCartServiceMockAddItemToCart{mock: m}
 	m.AddItemToCartMock.callArgs = []*CartServiceMockAddItemToCartParams{}
+
+	m.CheckoutMock = mCartServiceMockCheckout{mock: m}
+	m.CheckoutMock.callArgs = []*CartServiceMockCheckoutParams{}
 
 	m.ClearCartByUserIDMock = mCartServiceMockClearCartByUserID{mock: m}
 	m.ClearCartByUserIDMock.callArgs = []*CartServiceMockClearCartByUserIDParams{}
@@ -371,6 +380,311 @@ func (m *CartServiceMock) MinimockAddItemToCartInspect() {
 	if !m.AddItemToCartMock.invocationsDone() && afterAddItemToCartCounter > 0 {
 		m.t.Errorf("Expected %d calls to CartServiceMock.AddItemToCart but found %d calls",
 			mm_atomic.LoadUint64(&m.AddItemToCartMock.expectedInvocations), afterAddItemToCartCounter)
+	}
+}
+
+type mCartServiceMockCheckout struct {
+	mock               *CartServiceMock
+	defaultExpectation *CartServiceMockCheckoutExpectation
+	expectations       []*CartServiceMockCheckoutExpectation
+
+	callArgs []*CartServiceMockCheckoutParams
+	mutex    sync.RWMutex
+
+	expectedInvocations uint64
+}
+
+// CartServiceMockCheckoutExpectation specifies expectation struct of the CartService.Checkout
+type CartServiceMockCheckoutExpectation struct {
+	mock      *CartServiceMock
+	params    *CartServiceMockCheckoutParams
+	paramPtrs *CartServiceMockCheckoutParamPtrs
+	results   *CartServiceMockCheckoutResults
+	Counter   uint64
+}
+
+// CartServiceMockCheckoutParams contains parameters of the CartService.Checkout
+type CartServiceMockCheckoutParams struct {
+	ctx    context.Context
+	userID int64
+}
+
+// CartServiceMockCheckoutParamPtrs contains pointers to parameters of the CartService.Checkout
+type CartServiceMockCheckoutParamPtrs struct {
+	ctx    *context.Context
+	userID *int64
+}
+
+// CartServiceMockCheckoutResults contains results of the CartService.Checkout
+type CartServiceMockCheckoutResults struct {
+	i1  int64
+	err error
+}
+
+// Expect sets up expected params for CartService.Checkout
+func (mmCheckout *mCartServiceMockCheckout) Expect(ctx context.Context, userID int64) *mCartServiceMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &CartServiceMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by ExpectParams functions")
+	}
+
+	mmCheckout.defaultExpectation.params = &CartServiceMockCheckoutParams{ctx, userID}
+	for _, e := range mmCheckout.expectations {
+		if minimock.Equal(e.params, mmCheckout.defaultExpectation.params) {
+			mmCheckout.mock.t.Fatalf("Expectation set by When has same params: %#v", *mmCheckout.defaultExpectation.params)
+		}
+	}
+
+	return mmCheckout
+}
+
+// ExpectCtxParam1 sets up expected param ctx for CartService.Checkout
+func (mmCheckout *mCartServiceMockCheckout) ExpectCtxParam1(ctx context.Context) *mCartServiceMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &CartServiceMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.params != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Expect")
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs == nil {
+		mmCheckout.defaultExpectation.paramPtrs = &CartServiceMockCheckoutParamPtrs{}
+	}
+	mmCheckout.defaultExpectation.paramPtrs.ctx = &ctx
+
+	return mmCheckout
+}
+
+// ExpectUserIDParam2 sets up expected param userID for CartService.Checkout
+func (mmCheckout *mCartServiceMockCheckout) ExpectUserIDParam2(userID int64) *mCartServiceMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &CartServiceMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.params != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Expect")
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs == nil {
+		mmCheckout.defaultExpectation.paramPtrs = &CartServiceMockCheckoutParamPtrs{}
+	}
+	mmCheckout.defaultExpectation.paramPtrs.userID = &userID
+
+	return mmCheckout
+}
+
+// Inspect accepts an inspector function that has same arguments as the CartService.Checkout
+func (mmCheckout *mCartServiceMockCheckout) Inspect(f func(ctx context.Context, userID int64)) *mCartServiceMockCheckout {
+	if mmCheckout.mock.inspectFuncCheckout != nil {
+		mmCheckout.mock.t.Fatalf("Inspect function is already set for CartServiceMock.Checkout")
+	}
+
+	mmCheckout.mock.inspectFuncCheckout = f
+
+	return mmCheckout
+}
+
+// Return sets up results that will be returned by CartService.Checkout
+func (mmCheckout *mCartServiceMockCheckout) Return(i1 int64, err error) *CartServiceMock {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &CartServiceMockCheckoutExpectation{mock: mmCheckout.mock}
+	}
+	mmCheckout.defaultExpectation.results = &CartServiceMockCheckoutResults{i1, err}
+	return mmCheckout.mock
+}
+
+// Set uses given function f to mock the CartService.Checkout method
+func (mmCheckout *mCartServiceMockCheckout) Set(f func(ctx context.Context, userID int64) (i1 int64, err error)) *CartServiceMock {
+	if mmCheckout.defaultExpectation != nil {
+		mmCheckout.mock.t.Fatalf("Default expectation is already set for the CartService.Checkout method")
+	}
+
+	if len(mmCheckout.expectations) > 0 {
+		mmCheckout.mock.t.Fatalf("Some expectations are already set for the CartService.Checkout method")
+	}
+
+	mmCheckout.mock.funcCheckout = f
+	return mmCheckout.mock
+}
+
+// When sets expectation for the CartService.Checkout which will trigger the result defined by the following
+// Then helper
+func (mmCheckout *mCartServiceMockCheckout) When(ctx context.Context, userID int64) *CartServiceMockCheckoutExpectation {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("CartServiceMock.Checkout mock is already set by Set")
+	}
+
+	expectation := &CartServiceMockCheckoutExpectation{
+		mock:   mmCheckout.mock,
+		params: &CartServiceMockCheckoutParams{ctx, userID},
+	}
+	mmCheckout.expectations = append(mmCheckout.expectations, expectation)
+	return expectation
+}
+
+// Then sets up CartService.Checkout return parameters for the expectation previously defined by the When method
+func (e *CartServiceMockCheckoutExpectation) Then(i1 int64, err error) *CartServiceMock {
+	e.results = &CartServiceMockCheckoutResults{i1, err}
+	return e.mock
+}
+
+// Times sets number of times CartService.Checkout should be invoked
+func (mmCheckout *mCartServiceMockCheckout) Times(n uint64) *mCartServiceMockCheckout {
+	if n == 0 {
+		mmCheckout.mock.t.Fatalf("Times of CartServiceMock.Checkout mock can not be zero")
+	}
+	mm_atomic.StoreUint64(&mmCheckout.expectedInvocations, n)
+	return mmCheckout
+}
+
+func (mmCheckout *mCartServiceMockCheckout) invocationsDone() bool {
+	if len(mmCheckout.expectations) == 0 && mmCheckout.defaultExpectation == nil && mmCheckout.mock.funcCheckout == nil {
+		return true
+	}
+
+	totalInvocations := mm_atomic.LoadUint64(&mmCheckout.mock.afterCheckoutCounter)
+	expectedInvocations := mm_atomic.LoadUint64(&mmCheckout.expectedInvocations)
+
+	return totalInvocations > 0 && (expectedInvocations == 0 || expectedInvocations == totalInvocations)
+}
+
+// Checkout implements server.CartService
+func (mmCheckout *CartServiceMock) Checkout(ctx context.Context, userID int64) (i1 int64, err error) {
+	mm_atomic.AddUint64(&mmCheckout.beforeCheckoutCounter, 1)
+	defer mm_atomic.AddUint64(&mmCheckout.afterCheckoutCounter, 1)
+
+	if mmCheckout.inspectFuncCheckout != nil {
+		mmCheckout.inspectFuncCheckout(ctx, userID)
+	}
+
+	mm_params := CartServiceMockCheckoutParams{ctx, userID}
+
+	// Record call args
+	mmCheckout.CheckoutMock.mutex.Lock()
+	mmCheckout.CheckoutMock.callArgs = append(mmCheckout.CheckoutMock.callArgs, &mm_params)
+	mmCheckout.CheckoutMock.mutex.Unlock()
+
+	for _, e := range mmCheckout.CheckoutMock.expectations {
+		if minimock.Equal(*e.params, mm_params) {
+			mm_atomic.AddUint64(&e.Counter, 1)
+			return e.results.i1, e.results.err
+		}
+	}
+
+	if mmCheckout.CheckoutMock.defaultExpectation != nil {
+		mm_atomic.AddUint64(&mmCheckout.CheckoutMock.defaultExpectation.Counter, 1)
+		mm_want := mmCheckout.CheckoutMock.defaultExpectation.params
+		mm_want_ptrs := mmCheckout.CheckoutMock.defaultExpectation.paramPtrs
+
+		mm_got := CartServiceMockCheckoutParams{ctx, userID}
+
+		if mm_want_ptrs != nil {
+
+			if mm_want_ptrs.ctx != nil && !minimock.Equal(*mm_want_ptrs.ctx, mm_got.ctx) {
+				mmCheckout.t.Errorf("CartServiceMock.Checkout got unexpected parameter ctx, want: %#v, got: %#v%s\n", *mm_want_ptrs.ctx, mm_got.ctx, minimock.Diff(*mm_want_ptrs.ctx, mm_got.ctx))
+			}
+
+			if mm_want_ptrs.userID != nil && !minimock.Equal(*mm_want_ptrs.userID, mm_got.userID) {
+				mmCheckout.t.Errorf("CartServiceMock.Checkout got unexpected parameter userID, want: %#v, got: %#v%s\n", *mm_want_ptrs.userID, mm_got.userID, minimock.Diff(*mm_want_ptrs.userID, mm_got.userID))
+			}
+
+		} else if mm_want != nil && !minimock.Equal(*mm_want, mm_got) {
+			mmCheckout.t.Errorf("CartServiceMock.Checkout got unexpected parameters, want: %#v, got: %#v%s\n", *mm_want, mm_got, minimock.Diff(*mm_want, mm_got))
+		}
+
+		mm_results := mmCheckout.CheckoutMock.defaultExpectation.results
+		if mm_results == nil {
+			mmCheckout.t.Fatal("No results are set for the CartServiceMock.Checkout")
+		}
+		return (*mm_results).i1, (*mm_results).err
+	}
+	if mmCheckout.funcCheckout != nil {
+		return mmCheckout.funcCheckout(ctx, userID)
+	}
+	mmCheckout.t.Fatalf("Unexpected call to CartServiceMock.Checkout. %v %v", ctx, userID)
+	return
+}
+
+// CheckoutAfterCounter returns a count of finished CartServiceMock.Checkout invocations
+func (mmCheckout *CartServiceMock) CheckoutAfterCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmCheckout.afterCheckoutCounter)
+}
+
+// CheckoutBeforeCounter returns a count of CartServiceMock.Checkout invocations
+func (mmCheckout *CartServiceMock) CheckoutBeforeCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmCheckout.beforeCheckoutCounter)
+}
+
+// Calls returns a list of arguments used in each call to CartServiceMock.Checkout.
+// The list is in the same order as the calls were made (i.e. recent calls have a higher index)
+func (mmCheckout *mCartServiceMockCheckout) Calls() []*CartServiceMockCheckoutParams {
+	mmCheckout.mutex.RLock()
+
+	argCopy := make([]*CartServiceMockCheckoutParams, len(mmCheckout.callArgs))
+	copy(argCopy, mmCheckout.callArgs)
+
+	mmCheckout.mutex.RUnlock()
+
+	return argCopy
+}
+
+// MinimockCheckoutDone returns true if the count of the Checkout invocations corresponds
+// the number of defined expectations
+func (m *CartServiceMock) MinimockCheckoutDone() bool {
+	for _, e := range m.CheckoutMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			return false
+		}
+	}
+
+	return m.CheckoutMock.invocationsDone()
+}
+
+// MinimockCheckoutInspect logs each unmet expectation
+func (m *CartServiceMock) MinimockCheckoutInspect() {
+	for _, e := range m.CheckoutMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			m.t.Errorf("Expected call to CartServiceMock.Checkout with params: %#v", *e.params)
+		}
+	}
+
+	afterCheckoutCounter := mm_atomic.LoadUint64(&m.afterCheckoutCounter)
+	// if default expectation was set then invocations count should be greater than zero
+	if m.CheckoutMock.defaultExpectation != nil && afterCheckoutCounter < 1 {
+		if m.CheckoutMock.defaultExpectation.params == nil {
+			m.t.Error("Expected call to CartServiceMock.Checkout")
+		} else {
+			m.t.Errorf("Expected call to CartServiceMock.Checkout with params: %#v", *m.CheckoutMock.defaultExpectation.params)
+		}
+	}
+	// if func was set then invocations count should be greater than zero
+	if m.funcCheckout != nil && afterCheckoutCounter < 1 {
+		m.t.Error("Expected call to CartServiceMock.Checkout")
+	}
+
+	if !m.CheckoutMock.invocationsDone() && afterCheckoutCounter > 0 {
+		m.t.Errorf("Expected %d calls to CartServiceMock.Checkout but found %d calls",
+			mm_atomic.LoadUint64(&m.CheckoutMock.expectedInvocations), afterCheckoutCounter)
 	}
 }
 
@@ -1321,6 +1635,8 @@ func (m *CartServiceMock) MinimockFinish() {
 		if !m.minimockDone() {
 			m.MinimockAddItemToCartInspect()
 
+			m.MinimockCheckoutInspect()
+
 			m.MinimockClearCartByUserIDInspect()
 
 			m.MinimockDeleteItemFromCartInspect()
@@ -1351,6 +1667,7 @@ func (m *CartServiceMock) minimockDone() bool {
 	done := true
 	return done &&
 		m.MinimockAddItemToCartDone() &&
+		m.MinimockCheckoutDone() &&
 		m.MinimockClearCartByUserIDDone() &&
 		m.MinimockDeleteItemFromCartDone() &&
 		m.MinimockGetCartDone()

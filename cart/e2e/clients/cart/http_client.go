@@ -4,11 +4,11 @@ package e2e_client_cart
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/ozontech/allure-go/pkg/allure"
 	"github.com/ozontech/allure-go/pkg/framework/provider"
-	"golang.org/x/net/context"
 	"io"
 	"net/http"
 	"route256/cart/internal/dto"
