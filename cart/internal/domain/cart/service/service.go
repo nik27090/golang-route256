@@ -141,6 +141,7 @@ func (cs *CartService) Checkout(ctx context.Context, userID int64) (int64, error
 
 	if err := cs.repository.DeleteItemsByUserID(ctx, uint64(userID)); err != nil {
 		slog.Error("delete items by user id", "user_id", userID, "error", err)
+		return 0, err
 	}
 
 	return orderID, nil

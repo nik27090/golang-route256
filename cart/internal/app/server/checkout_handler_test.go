@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,7 +26,7 @@ func TestServer_CheckoutHandler(t *testing.T) {
 		suit := newSuite(t)
 		suit.cartServiceMock.CheckoutMock.Return(orderID, nil)
 
-		resp := doJSON(suit.mux, http.MethodPost, defaultPath, nil)
+		resp := suit.DoJSON(suit.mux, http.MethodPost, defaultPath, nil)
 
 		require.Equal(t, http.StatusOK, resp.Code)
 		var got struct {
@@ -43,8 +44,8 @@ func TestServer_CheckoutHandler(t *testing.T) {
 		)
 		suit := newSuite(t)
 
-		resp := doJSON(suit.mux, http.MethodPost, path, nil)
-		assertJSONError(t, resp, http.StatusBadRequest, "Invalid User ID")
+		resp := suit.DoJSON(suit.mux, http.MethodPost, path, nil)
+		assertJSONError(t, resp, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 	})
 
 	t.Run("bad user id: negative", func(t *testing.T) {
@@ -55,8 +56,8 @@ func TestServer_CheckoutHandler(t *testing.T) {
 		)
 		suit := newSuite(t)
 
-		resp := doJSON(suit.mux, http.MethodPost, path, nil)
-		assertJSONError(t, resp, http.StatusBadRequest, "Идентификатор пользователя должен быть натуральным числом (больше нуля)\n")
+		resp := suit.DoJSON(suit.mux, http.MethodPost, path, nil)
+		assertJSONError(t, resp, http.StatusBadRequest, http_errors.ErrUserIDMustBeNaturalNumber)
 	})
 
 	t.Run("cart not found", func(t *testing.T) {
@@ -65,9 +66,9 @@ func TestServer_CheckoutHandler(t *testing.T) {
 		suit := newSuite(t)
 		suit.cartServiceMock.CheckoutMock.Return(0, model.ErrCartNotFound)
 
-		resp := doJSON(suit.mux, http.MethodPost, defaultPath, nil)
+		resp := suit.DoJSON(suit.mux, http.MethodPost, defaultPath, nil)
 
-		assertJSONError(t, resp, http.StatusNotFound, "Cart not found")
+		assertJSONError(t, resp, http.StatusNotFound, http_errors.ErrCartNotFound)
 	})
 
 	t.Run("Internal error", func(t *testing.T) {
@@ -76,8 +77,8 @@ func TestServer_CheckoutHandler(t *testing.T) {
 		suit := newSuite(t)
 		suit.cartServiceMock.CheckoutMock.Return(0, errors.New("boom"))
 
-		resp := doJSON(suit.mux, http.MethodPost, defaultPath, nil)
+		resp := suit.DoJSON(suit.mux, http.MethodPost, defaultPath, nil)
 
-		assertJSONError(t, resp, http.StatusInternalServerError, "Internal error")
+		assertJSONError(t, resp, http.StatusInternalServerError, http_errors.ErrInternalServer)
 	})
 }

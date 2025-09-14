@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"strconv"
 )
 
@@ -15,26 +16,31 @@ func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 	var request dto.AddItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		if Write413IfTooLarge(w, err) {
+			slog.Error("add items error", "error", err)
 			return
 		}
-		WriteError(w, http.StatusBadRequest, "Invalid JSON body")
+		slog.Error("add items error", "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidJSONBody)
 		return
 	}
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "Invalid User ID")
+		slog.Error("add items error", "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 		return
 	}
 	request.UserID = userID
 
 	skuID, err := strconv.ParseInt(r.PathValue(SkuID), 10, 64)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "Invalid Sku ID")
+		slog.Error("add items error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidSkuID)
 		return
 	}
 	request.SkuID = skuID
 
 	if err := request.Validate(); err != nil {
+		slog.Error("add items error", "user_id", userID, "sku_id", skuID, "error", err)
 		WriteError(w, err.Code, err.Message)
 		return
 	}
@@ -47,16 +53,18 @@ func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.cartService.AddItemToCart(r.Context(), item); err != nil {
 		if errors.Is(err, model.ErrProductNotFound) {
-			WriteError(w, http.StatusPreconditionFailed, "SKU должен существовать в сервисе product-service")
+			slog.Error("add items error", "user_id", userID, "item", item, "error", err)
+			WriteError(w, http.StatusPreconditionFailed, http_errors.ErrSkuMustExistInProductService)
 			return
 		}
 		if errors.Is(err, model.ErrStockOverflow) {
-			WriteError(w, http.StatusPreconditionFailed, "Невозможно добавить товара по количеству больше, чем есть в стоках")
+			slog.Error("add items error", "user_id", userID, "item", item, "error", err)
+			WriteError(w, http.StatusPreconditionFailed, http_errors.ErrProductGreaterQuantityThanInStock)
 			return
 		}
 
-		slog.Error("add items by user id", "user_id", userID, "item", item, "error", err)
-		WriteError(w, http.StatusInternalServerError, "Cannot add item to cart")
+		slog.Error("add items error", "user_id", userID, "item", item, "error", err)
+		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return
 	}
 

@@ -3,6 +3,7 @@ package server_test
 import (
 	"errors"
 	"net/http"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -35,28 +36,28 @@ func TestDeleteItemHandler(t *testing.T) {
 			url:      "/user/a/cart/14",
 			mock:     func(_ *suite) {},
 			wantCode: http.StatusBadRequest,
-			wantErr:  "Invalid User ID",
+			wantErr:  http_errors.ErrInvalidUserID,
 		},
 		{
 			name:     "invalid sku ID",
 			url:      "/user/2/cart/b",
 			mock:     func(_ *suite) {},
 			wantCode: http.StatusBadRequest,
-			wantErr:  "Invalid Sku ID",
+			wantErr:  http_errors.ErrInvalidSkuID,
 		},
 		{
 			name:     "not valid user ID",
 			url:      "/user/-1/cart/14",
 			mock:     func(_ *suite) {},
 			wantCode: http.StatusBadRequest,
-			wantErr:  "Идентификатор пользователя должен быть натуральным числом (больше нуля)",
+			wantErr:  http_errors.ErrUserIDMustBeNaturalNumber,
 		},
 		{
 			name:     "not valid sku ID",
 			url:      "/user/2/cart/-2",
 			mock:     func(_ *suite) {},
 			wantCode: http.StatusBadRequest,
-			wantErr:  "SKU должен быть натуральным числом (больше нуля)",
+			wantErr:  http_errors.ErrSkuIDMustBeNaturalNumber,
 		},
 		{
 			name: "internal error",
@@ -68,7 +69,7 @@ func TestDeleteItemHandler(t *testing.T) {
 				).Return(errors.New("db down"))
 			},
 			wantCode: http.StatusInternalServerError,
-			wantErr:  "Cannot delete item in cart",
+			wantErr:  http_errors.ErrInternalServer,
 		},
 	}
 
@@ -80,7 +81,7 @@ func TestDeleteItemHandler(t *testing.T) {
 			s := newSuite(t)
 			tc.mock(s)
 
-			rr := doJSON(s.mux, http.MethodDelete, tc.url, nil)
+			rr := s.DoJSON(s.mux, http.MethodDelete, tc.url, nil)
 
 			if tc.wantErr == "" {
 				require.Equal(t, tc.wantCode, rr.Code)

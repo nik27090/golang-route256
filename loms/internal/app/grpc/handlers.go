@@ -5,39 +5,39 @@ import (
 	"errors"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
-	"route256/loms/internal/domain/service"
+	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/pkg/api/loms/v1"
-	"sort"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
+
+//go:generate minimock -i LomsService -o ./minimock/loms_service_mock.go -n LomsServiceMock -p grpc_test
+type LomsService interface {
+	CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error)
+	GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error)
+	PayOrder(ctx context.Context, orderID int64) error
+	CancelOrder(ctx context.Context, orderID int64) error
+	GetStockInfo(ctx context.Context, skuID int64) (uint32, error)
+}
 
 type Server struct {
 	loms.UnimplementedLomsServer
 
-	orderService service.OrderServiceInterface
-	stockService service.StocksServiceInterface
+	lomsService LomsService
 }
 
-func NewServer(orderService service.OrderServiceInterface, stockService service.StocksServiceInterface) *Server {
+func NewServer(lomsService LomsService) *Server {
 	return &Server{
-		orderService: orderService,
-		stockService: stockService,
+		lomsService: lomsService,
 	}
 }
 
 func (s *Server) OrderCreate(ctx context.Context, req *loms.OrderCreateRequest) (*loms.OrderCreateResponse, error) {
 	daoItems := toDaoItems(req.Items)
-	order, err := s.orderService.CreateOrder(ctx, req.UserId, daoItems)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "internal error")
-	}
+	orderID, err := s.lomsService.CreateOrder(ctx, req.UserId, daoItems)
 
-	err = s.stockService.CreateReserve(ctx, daoItems)
 	if err != nil {
-		order, _ = s.orderService.SetStatus(ctx, order.ID, order.Status, dao.OrderStatusFailed)
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.FailedPrecondition, "stock not found")
 		}
@@ -47,16 +47,11 @@ func (s *Server) OrderCreate(ctx context.Context, req *loms.OrderCreateRequest) 
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
-	order, err = s.orderService.SetStatus(ctx, order.ID, order.Status, dao.OrderStatusAwaitingPayment)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "internal error")
-	}
-
-	return &loms.OrderCreateResponse{OrderId: order.ID}, nil
+	return &loms.OrderCreateResponse{OrderId: orderID}, nil
 }
 
 func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*loms.OrderInfoResponse, error) {
-	order, err := s.orderService.GetOrder(ctx, req.OrderId)
+	order, err := s.lomsService.GetOrderInfo(ctx, req.OrderId)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
@@ -65,7 +60,6 @@ func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*lo
 	}
 
 	items := toDtoItems(order.Items)
-	sort.Slice(items, func(i, j int) bool { return items[i].Sku < items[j].Sku })
 
 	return &loms.OrderInfoResponse{
 		UserId: order.UserID,
@@ -74,68 +68,37 @@ func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*lo
 	}, nil
 }
 
-func (s *Server) OrderPay(ctx context.Context, req *loms.OrderPayRequest) (*emptypb.Empty, error) {
-	order, err := s.orderService.GetOrder(ctx, req.OrderId)
-	if err != nil {
+func (s *Server) OrderPay(ctx context.Context, req *loms.OrderPayRequest) (*loms.OrderPayResponse, error) {
+	if err := s.lomsService.PayOrder(ctx, req.OrderId); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
+		}
+		if errors.Is(err, loms_service.ErrOrderIsNotAwaitingPayment) {
+			return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
 		}
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
-	if order.Status == dao.OrderStatusPaid {
-		return &emptypb.Empty{}, nil
-	}
-
-	if order.Status != dao.OrderStatusAwaitingPayment {
-		return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
-	}
-
-	err = s.stockService.ApplyReserve(ctx, order.Items)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "internal error")
-	}
-
-	order, err = s.orderService.SetStatus(ctx, order.ID, order.Status, dao.OrderStatusPaid)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "internal error")
-	}
-
-	return &emptypb.Empty{}, nil
+	return &loms.OrderPayResponse{}, nil
 }
 
-func (s *Server) OrderCancel(ctx context.Context, req *loms.OrderCancelRequest) (*emptypb.Empty, error) {
-	order, err := s.orderService.GetOrder(ctx, req.OrderId)
+func (s *Server) OrderCancel(ctx context.Context, req *loms.OrderCancelRequest) (*loms.OrderCancelResponse, error) {
+	err := s.lomsService.CancelOrder(ctx, req.OrderId)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
 		}
+		if errors.Is(err, loms_service.ErrOrderIsNotAwaitingPayment) {
+			return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
+		}
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
-	if order.Status == dao.OrderStatusCancelled {
-		return &emptypb.Empty{}, nil
-	}
-
-	if order.Status == dao.OrderStatusAwaitingPayment {
-		order, err = s.orderService.SetStatus(ctx, order.ID, order.Status, dao.OrderStatusCancelled)
-		if err != nil {
-			return nil, status.Error(codes.Internal, "internal error")
-		}
-
-		err = s.stockService.CancelReserve(ctx, order.Items)
-		if err != nil {
-			return nil, status.Error(codes.Internal, "internal error")
-		}
-	} else {
-		return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
-	}
-
-	return &emptypb.Empty{}, nil
+	return &loms.OrderCancelResponse{}, nil
 }
 
 func (s *Server) StocksInfo(ctx context.Context, req *loms.StocksInfoRequest) (*loms.StocksInfoResponse, error) {
-	stock, err := s.stockService.GetStockBySkuID(ctx, req.Sku)
+	stocksAvailable, err := s.lomsService.GetStockInfo(ctx, req.Sku)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "stock not found")
@@ -143,9 +106,7 @@ func (s *Server) StocksInfo(ctx context.Context, req *loms.StocksInfoRequest) (*
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
-	return &loms.StocksInfoResponse{
-		Count: stock.TotalCount - stock.ReservedCount,
-	}, nil
+	return &loms.StocksInfoResponse{Count: stocksAvailable}, nil
 }
 
 func toDaoItems(items []*loms.Item) []dao.Item {

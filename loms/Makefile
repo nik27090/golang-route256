@@ -6,12 +6,16 @@ bindir:
 
 build: bindir
 	echo "build loms"
+	go build -o $(BINDIR)/loms ./cmd/server
+
+run: build
+	CONFIG_FILE=./configs/values_local.yaml $(BINDIR)/loms
 
 run-migrations:
 	echo "run migrations"
 
-PKGS_UNDER_TEST := ./internal/app/grpc
-COVERPKG := ./internal/app/grpc
+PKGS_UNDER_TEST := ./internal/app/grpc ./internal/domain/service
+COVERPKG := ./internal/app/grpc,./internal/domain/service
 .PHONY: test-cover
 test-cover:
 	@echo ">> go test with coverage (unit)"
@@ -106,7 +110,7 @@ proto-loms:
 		--grpc-gateway_opt paths=source_relative \
 		--grpc-gateway_opt generate_unbound_methods=true \
 		--plugin=protoc-gen-openapiv2=$(BINDIR)/protoc-gen-openapiv2 \
-		--openapiv2_out $(OPENAPI_OUT) \
+		--openapiv2_out internal/app/http/openapiv2 \
 		--openapiv2_opt logtostderr=true \
 		$(LOMS_PROTO_DIR)/loms.proto
 	@go mod tidy

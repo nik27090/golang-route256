@@ -2,8 +2,10 @@ package server
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"strconv"
 )
 
@@ -11,22 +13,26 @@ import (
 func (s *Server) GetCartHandler(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "Invalid User ID")
+		slog.Error("get cart item error", "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 		return
 	}
 	if userID < 1 {
-		WriteError(w, http.StatusBadRequest, "Идентификатор пользователя должен быть натуральным числом (больше нуля)\n")
+		slog.Error("get cart item error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrUserIDMustBeNaturalNumber)
 		return
 	}
 
 	cartResponse, err := s.cartService.GetCart(r.Context(), uint64(userID))
 	if errors.Is(err, model.ErrCartNotFound) {
-		WriteError(w, http.StatusNotFound, "Cart not found")
+		slog.Error("get cart item error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusNotFound, http_errors.ErrCartNotFound)
 		return
 	}
 
 	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "Cannot get cart")
+		slog.Error("get cart item error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return
 	}
 

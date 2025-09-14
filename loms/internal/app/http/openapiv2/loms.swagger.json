@@ -28,8 +28,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "type": "object",
-              "properties": {}
+              "$ref": "#/definitions/v1order_cancel_response"
             }
           },
           "default": {
@@ -45,7 +44,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1OrderCancelRequest"
+              "$ref": "#/definitions/v1order_cancel_request"
             }
           }
         ],
@@ -61,7 +60,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1OrderCreateResponse"
+              "$ref": "#/definitions/v1order_create_response"
             }
           },
           "default": {
@@ -77,7 +76,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1OrderCreateRequest"
+              "$ref": "#/definitions/v1order_create_request"
             }
           }
         ],
@@ -93,7 +92,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1OrderInfoResponse"
+              "$ref": "#/definitions/v1order_info_response"
             }
           },
           "default": {
@@ -124,8 +123,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "type": "object",
-              "properties": {}
+              "$ref": "#/definitions/v1order_pay_response"
             }
           },
           "default": {
@@ -141,7 +139,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1OrderPayRequest"
+              "$ref": "#/definitions/v1order_pay_request"
             }
           }
         ],
@@ -157,7 +155,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1StocksInfoResponse"
+              "$ref": "#/definitions/v1stocks_info_response"
             }
           },
           "default": {
@@ -211,7 +209,7 @@
         }
       }
     },
-    "v1Item": {
+    "v1item": {
       "type": "object",
       "properties": {
         "sku": {
@@ -225,7 +223,7 @@
       },
       "title": "common"
     },
-    "v1OrderCancelRequest": {
+    "v1order_cancel_request": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -235,7 +233,10 @@
       },
       "title": "OrderCancel"
     },
-    "v1OrderCreateRequest": {
+    "v1order_cancel_response": {
+      "type": "object"
+    },
+    "v1order_create_request": {
       "type": "object",
       "properties": {
         "userId": {
@@ -246,13 +247,13 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1Item"
+            "$ref": "#/definitions/v1item"
           }
         }
       },
       "title": "OrderCreate"
     },
-    "v1OrderCreateResponse": {
+    "v1order_create_response": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -261,7 +262,7 @@
         }
       }
     },
-    "v1OrderInfoResponse": {
+    "v1order_info_response": {
       "type": "object",
       "properties": {
         "status": {
@@ -276,12 +277,12 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1Item"
+            "$ref": "#/definitions/v1item"
           }
         }
       }
     },
-    "v1OrderPayRequest": {
+    "v1order_pay_request": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -291,7 +292,10 @@
       },
       "title": "OrderPay"
     },
-    "v1StocksInfoResponse": {
+    "v1order_pay_response": {
+      "type": "object"
+    },
+    "v1stocks_info_response": {
       "type": "object",
       "properties": {
         "count": {

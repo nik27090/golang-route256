@@ -1,0 +1,74 @@
+package order_repository
+
+import (
+	"context"
+	"log"
+	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/repository"
+	"sort"
+	"sync"
+)
+
+type OrderRepository struct {
+	mu     sync.RWMutex
+	data   map[int64]dao.Order // orderID -> Order
+	nextID int64
+}
+
+func NewOrderRepository() *OrderRepository {
+	return &OrderRepository{
+		data:   make(map[int64]dao.Order),
+		nextID: 1,
+	}
+}
+
+func (r *OrderRepository) Get(_ context.Context, id int64) (dao.Order, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	order, ok := r.data[id]
+	if !ok {
+		log.Printf("Order with id %d not found", id)
+		return dao.Order{}, repository.ErrNotFound
+	}
+	sort.Slice(order.Items, func(i, j int) bool { return order.Items[i].SkuID < order.Items[j].SkuID })
+
+	return order, nil
+}
+
+func (r *OrderRepository) Insert(_ context.Context, order dao.Order) (dao.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	order.ID = r.nextID
+	r.nextID++
+
+	if _, ok := r.data[order.ID]; ok {
+		log.Printf("Order with id %d is duplicate", order.ID)
+		return dao.Order{}, repository.ErrDuplicate
+	}
+	r.data[order.ID] = order
+
+	return order, nil
+}
+
+func (r *OrderRepository) UpdateStatusByID(_ context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (dao.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	order, ok := r.data[id]
+	if !ok {
+		log.Printf("Order with id %d not found", id)
+		return dao.Order{}, repository.ErrNotFound
+	}
+
+	if order.Status != oldStatus {
+		log.Printf("Order with id %d is not in %s state", id, oldStatus)
+		return dao.Order{}, repository.ErrNotCorrectState
+	}
+
+	order.Status = newStatus
+	r.data[id] = order
+
+	return order, nil
+}

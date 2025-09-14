@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -43,7 +44,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			body:      payload{Count: 2},
 			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
-			wantError: "Invalid User ID",
+			wantError: http_errors.ErrInvalidUserID,
 		},
 		{
 			name:      "bad sku id",
@@ -51,7 +52,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			body:      payload{Count: 2},
 			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
-			wantError: "Invalid Sku ID",
+			wantError: http_errors.ErrInvalidSkuID,
 		},
 		{
 			name:      "validation: zero count",
@@ -59,7 +60,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			body:      payload{Count: 0},
 			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
-			wantError: "Количество должно быть натуральным числом (больше нуля)",
+			wantError: http_errors.ErrCountMustBeNaturalNumber,
 		},
 		{
 			name: "product not found -> 412",
@@ -72,7 +73,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 				).Return(model.ErrProductNotFound)
 			},
 			wantCode:  http.StatusPreconditionFailed,
-			wantError: "SKU должен существовать в сервисе product-service",
+			wantError: http_errors.ErrSkuMustExistInProductService,
 		},
 		{
 			name: "internal error",
@@ -85,7 +86,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 				).Return(errors.New("db down"))
 			},
 			wantCode:  http.StatusInternalServerError,
-			wantError: "Cannot add item to cart",
+			wantError: http_errors.ErrInternalServer,
 		},
 	}
 
@@ -97,7 +98,7 @@ func TestAddItemToCartHandler(t *testing.T) {
 			s := newSuite(t)
 			tc.mock(s)
 
-			rr := doJSON(s.mux, http.MethodPost, tc.url, tc.body)
+			rr := s.DoJSON(s.mux, http.MethodPost, tc.url, tc.body)
 
 			if tc.wantError == "" {
 				require.Equal(t, tc.wantCode, rr.Code)

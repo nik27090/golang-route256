@@ -1,1 +1,6 @@
 **/minimock/* -diff
+**/*.pb.go           -diff
+**/*.pb.gw.go        -diff
+**/*.pb.validate.go  -diff
+**/*_grpc.pb.go      -diff
+**/*.swagger.json    -diff

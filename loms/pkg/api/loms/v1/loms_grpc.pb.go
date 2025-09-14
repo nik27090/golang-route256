@@ -11,7 +11,6 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
-	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -25,8 +24,8 @@ const _ = grpc.SupportPackageIsVersion7
 type LomsClient interface {
 	OrderCreate(ctx context.Context, in *OrderCreateRequest, opts ...grpc.CallOption) (*OrderCreateResponse, error)
 	OrderInfo(ctx context.Context, in *OrderInfoRequest, opts ...grpc.CallOption) (*OrderInfoResponse, error)
-	OrderPay(ctx context.Context, in *OrderPayRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	OrderCancel(ctx context.Context, in *OrderCancelRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	OrderPay(ctx context.Context, in *OrderPayRequest, opts ...grpc.CallOption) (*OrderPayResponse, error)
+	OrderCancel(ctx context.Context, in *OrderCancelRequest, opts ...grpc.CallOption) (*OrderCancelResponse, error)
 	StocksInfo(ctx context.Context, in *StocksInfoRequest, opts ...grpc.CallOption) (*StocksInfoResponse, error)
 }
 
@@ -56,8 +55,8 @@ func (c *lomsClient) OrderInfo(ctx context.Context, in *OrderInfoRequest, opts .
 	return out, nil
 }
 
-func (c *lomsClient) OrderPay(ctx context.Context, in *OrderPayRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	out := new(emptypb.Empty)
+func (c *lomsClient) OrderPay(ctx context.Context, in *OrderPayRequest, opts ...grpc.CallOption) (*OrderPayResponse, error) {
+	out := new(OrderPayResponse)
 	err := c.cc.Invoke(ctx, "/loms.v1.Loms/OrderPay", in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -65,8 +64,8 @@ func (c *lomsClient) OrderPay(ctx context.Context, in *OrderPayRequest, opts ...
 	return out, nil
 }
 
-func (c *lomsClient) OrderCancel(ctx context.Context, in *OrderCancelRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	out := new(emptypb.Empty)
+func (c *lomsClient) OrderCancel(ctx context.Context, in *OrderCancelRequest, opts ...grpc.CallOption) (*OrderCancelResponse, error) {
+	out := new(OrderCancelResponse)
 	err := c.cc.Invoke(ctx, "/loms.v1.Loms/OrderCancel", in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -89,8 +88,8 @@ func (c *lomsClient) StocksInfo(ctx context.Context, in *StocksInfoRequest, opts
 type LomsServer interface {
 	OrderCreate(context.Context, *OrderCreateRequest) (*OrderCreateResponse, error)
 	OrderInfo(context.Context, *OrderInfoRequest) (*OrderInfoResponse, error)
-	OrderPay(context.Context, *OrderPayRequest) (*emptypb.Empty, error)
-	OrderCancel(context.Context, *OrderCancelRequest) (*emptypb.Empty, error)
+	OrderPay(context.Context, *OrderPayRequest) (*OrderPayResponse, error)
+	OrderCancel(context.Context, *OrderCancelRequest) (*OrderCancelResponse, error)
 	StocksInfo(context.Context, *StocksInfoRequest) (*StocksInfoResponse, error)
 	mustEmbedUnimplementedLomsServer()
 }
@@ -105,10 +104,10 @@ func (UnimplementedLomsServer) OrderCreate(context.Context, *OrderCreateRequest)
 func (UnimplementedLomsServer) OrderInfo(context.Context, *OrderInfoRequest) (*OrderInfoResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OrderInfo not implemented")
 }
-func (UnimplementedLomsServer) OrderPay(context.Context, *OrderPayRequest) (*emptypb.Empty, error) {
+func (UnimplementedLomsServer) OrderPay(context.Context, *OrderPayRequest) (*OrderPayResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OrderPay not implemented")
 }
-func (UnimplementedLomsServer) OrderCancel(context.Context, *OrderCancelRequest) (*emptypb.Empty, error) {
+func (UnimplementedLomsServer) OrderCancel(context.Context, *OrderCancelRequest) (*OrderCancelResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OrderCancel not implemented")
 }
 func (UnimplementedLomsServer) StocksInfo(context.Context, *StocksInfoRequest) (*StocksInfoResponse, error) {

@@ -2,8 +2,11 @@ package server
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	"route256/cart/internal/dto"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"strconv"
 )
 
@@ -11,24 +14,29 @@ import (
 func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "Invalid User ID")
+		slog.Error("checkout error", "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 		return
 	}
 	if userID < 1 {
-		WriteError(w, http.StatusBadRequest, "Идентификатор пользователя должен быть натуральным числом (больше нуля)\n")
+		slog.Error("checkout error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrUserIDMustBeNaturalNumber)
 		return
 	}
 
 	orderID, err := s.cartService.Checkout(r.Context(), userID)
+
 	if err != nil {
-		switch {
-		case errors.Is(err, model.ErrCartNotFound):
-			WriteError(w, http.StatusNotFound, "Cart not found")
-		default:
-			WriteError(w, http.StatusInternalServerError, "Internal error")
+		if errors.Is(err, model.ErrCartNotFound) {
+			slog.Error("checkout error", "user_id", userID, "error", err)
+			WriteError(w, http.StatusNotFound, http_errors.ErrCartNotFound)
+			return
 		}
+
+		slog.Error("checkout error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, map[string]int64{"order_id": orderID})
+	WriteJSON(w, http.StatusOK, dto.CheckoutResponse{OrderID: orderID})
 }

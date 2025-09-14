@@ -3,6 +3,7 @@ package server_test
 import (
 	"errors"
 	"net/http"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -35,14 +36,14 @@ func TestClearCartHandler(t *testing.T) {
 			url:       "/user/abc/cart",
 			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
-			wantError: "Invalid User ID",
+			wantError: http_errors.ErrInvalidUserID,
 		},
 		{
 			name:      "bad user id: negative",
 			url:       "/user/-1/cart",
 			mock:      func(*suite) {},
 			wantCode:  http.StatusBadRequest,
-			wantError: "Идентификатор пользователя должен быть натуральным числом (больше нуля)\n",
+			wantError: http_errors.ErrUserIDMustBeNaturalNumber,
 		},
 		{
 			name: "internal error",
@@ -54,7 +55,7 @@ func TestClearCartHandler(t *testing.T) {
 				).Return(errors.New("boom"))
 			},
 			wantCode:  http.StatusInternalServerError,
-			wantError: "Cannot clear cart",
+			wantError: http_errors.ErrInternalServer,
 		},
 	}
 
@@ -66,7 +67,7 @@ func TestClearCartHandler(t *testing.T) {
 			s := newSuite(t)
 			tc.mock(s)
 
-			rr := doJSON(s.mux, http.MethodDelete, tc.url, nil)
+			rr := s.DoJSON(s.mux, http.MethodDelete, tc.url, nil)
 
 			if tc.wantError == "" {
 				require.Equal(t, tc.wantCode, rr.Code)
