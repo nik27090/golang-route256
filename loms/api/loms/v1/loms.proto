@@ -20,30 +20,30 @@ option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_swagger) = {
 };
 
 service Loms {
-  rpc OrderCreate(order_create_request) returns (order_create_response) {
+  rpc OrderCreate(OrderCreateRequest) returns (OrderCreateResponse) {
     option (google.api.http) = {
       post: "/order/create",
       body: "*"
     };
   }
-  rpc OrderInfo(order_info_request) returns (order_info_response) {
+  rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse) {
     option (google.api.http) = {
       get: "/order/info"
     };
   }
-  rpc OrderPay(order_pay_request) returns (order_pay_response) {
+  rpc OrderPay(OrderPayRequest) returns (OrderPayResponse) {
     option (google.api.http) = {
       post: "/order/pay",
       body: "*"
     };
   }
-  rpc OrderCancel(order_cancel_request) returns (order_cancel_response) {
+  rpc OrderCancel(OrderCancelRequest) returns (OrderCancelResponse) {
     option (google.api.http) = {
       post: "/order/cancel",
       body: "*"
     };
   }
-  rpc StocksInfo(stocks_info_request) returns (stocks_info_response) {
+  rpc StocksInfo(StocksInfoRequest) returns (StocksInfoResponse) {
     option (google.api.http) = {
       get: "/stock/info"
     };
@@ -52,9 +52,9 @@ service Loms {
 
 
 // OrderCreate
-message order_create_request {
-  int64 userId = 1 [(validate.rules).int64.gte = 1];
-  repeated item items = 2 [
+message OrderCreateRequest {
+  int64 user_id = 1 [(validate.rules).int64.gte = 1];
+  repeated Item items = 2 [
     (validate.rules).repeated = {
       min_items: 1,
       items: { message: { required: true } }
@@ -62,45 +62,45 @@ message order_create_request {
   ];
 }
 
-message order_create_response{
-  int64 orderId = 1;
+message OrderCreateResponse{
+  int64 order_id = 1;
 }
 
 // OrderInfo
-message order_info_request {
-  int64 orderId = 1 [(validate.rules).int64.gte = 1];
+message OrderInfoRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
 }
 
-message order_info_response {
+message OrderInfoResponse {
   string status = 1; //  (new | awaiting payment | failed | paid | cancelled)
-  int64 userId = 2;
-  repeated item items = 3;
+  int64 user_id = 2;
+  repeated Item items = 3;
 }
 
 // OrderPay
-message order_pay_request {
-  int64 orderId = 1 [(validate.rules).int64.gte = 1];
+message OrderPayRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
 }
 
-message order_pay_response {}
+message OrderPayResponse {}
 
 // OrderCancel
-message order_cancel_request {
-  int64 orderId = 1 [(validate.rules).int64.gte = 1];
+message OrderCancelRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
 }
 
-message order_cancel_response {}
+message OrderCancelResponse {}
 
 // StocksInfo
-message stocks_info_request {
+message StocksInfoRequest {
   int64 sku = 1 [(validate.rules).int64.gte = 1];
 }
-message stocks_info_response {
+message StocksInfoResponse {
   uint32 count = 1;
 }
 
 // common
-message item {
+message Item {
   int64 sku = 1 [(validate.rules).int64.gte = 1];
   uint32 count = 2 [(validate.rules).uint32.gt = 0];
 }

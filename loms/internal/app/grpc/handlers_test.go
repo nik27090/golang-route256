@@ -71,7 +71,7 @@ func TestServer_OrderCreate(t *testing.T) {
 		resp, err := td.server.OrderCreate(context.Background(), req)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
-		assert.EqualValues(t, 10, resp.OrderId)
+		assert.EqualValues(t, 10, resp.GetOrderId())
 	})
 
 	t.Run("Stock not found", func(t *testing.T) {
@@ -131,14 +131,14 @@ func TestServer_OrderInfo(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 
-		assert.EqualValues(t, 1, resp.UserId)
-		assert.Equal(t, dao.OrderStatusAwaitingPayment.String(), resp.Status)
+		assert.EqualValues(t, 1, resp.GetUserId())
+		assert.Equal(t, dao.OrderStatusAwaitingPayment.String(), resp.GetStatus())
 
 		// не имеет смысла после того как перенесли сортировку в репозиторий
-		require.Len(t, resp.Items, 3)
-		assert.EqualValues(t, 1, resp.Items[0].Sku)
-		assert.EqualValues(t, 2, resp.Items[1].Sku)
-		assert.EqualValues(t, 3, resp.Items[2].Sku)
+		require.Len(t, resp.GetItems(), 3)
+		assert.EqualValues(t, 1, resp.GetItems()[0].Sku)
+		assert.EqualValues(t, 2, resp.GetItems()[1].Sku)
+		assert.EqualValues(t, 3, resp.GetItems()[2].Sku)
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -232,7 +232,7 @@ func TestServer_StocksInfo(t *testing.T) {
 		resp, err := td.server.StocksInfo(context.Background(), &loms.StocksInfoRequest{Sku: sku})
 		require.NoError(t, err)
 		require.NotNil(t, resp)
-		assert.EqualValues(t, available, resp.Count)
+		assert.EqualValues(t, available, resp.GetCount())
 	})
 
 	t.Run("not found", func(t *testing.T) {

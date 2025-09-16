@@ -28,7 +28,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1order_cancel_response"
+              "$ref": "#/definitions/v1OrderCancelResponse"
             }
           },
           "default": {
@@ -44,7 +44,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1order_cancel_request"
+              "$ref": "#/definitions/v1OrderCancelRequest"
             }
           }
         ],
@@ -60,7 +60,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1order_create_response"
+              "$ref": "#/definitions/v1OrderCreateResponse"
             }
           },
           "default": {
@@ -76,7 +76,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1order_create_request"
+              "$ref": "#/definitions/v1OrderCreateRequest"
             }
           }
         ],
@@ -92,7 +92,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1order_info_response"
+              "$ref": "#/definitions/v1OrderInfoResponse"
             }
           },
           "default": {
@@ -123,7 +123,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1order_pay_response"
+              "$ref": "#/definitions/v1OrderPayResponse"
             }
           },
           "default": {
@@ -139,7 +139,7 @@
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/v1order_pay_request"
+              "$ref": "#/definitions/v1OrderPayRequest"
             }
           }
         ],
@@ -155,7 +155,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/v1stocks_info_response"
+              "$ref": "#/definitions/v1StocksInfoResponse"
             }
           },
           "default": {
@@ -209,7 +209,7 @@
         }
       }
     },
-    "v1item": {
+    "v1Item": {
       "type": "object",
       "properties": {
         "sku": {
@@ -223,7 +223,7 @@
       },
       "title": "common"
     },
-    "v1order_cancel_request": {
+    "v1OrderCancelRequest": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -233,10 +233,10 @@
       },
       "title": "OrderCancel"
     },
-    "v1order_cancel_response": {
+    "v1OrderCancelResponse": {
       "type": "object"
     },
-    "v1order_create_request": {
+    "v1OrderCreateRequest": {
       "type": "object",
       "properties": {
         "userId": {
@@ -247,13 +247,13 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1item"
+            "$ref": "#/definitions/v1Item"
           }
         }
       },
       "title": "OrderCreate"
     },
-    "v1order_create_response": {
+    "v1OrderCreateResponse": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -262,7 +262,7 @@
         }
       }
     },
-    "v1order_info_response": {
+    "v1OrderInfoResponse": {
       "type": "object",
       "properties": {
         "status": {
@@ -277,12 +277,12 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1item"
+            "$ref": "#/definitions/v1Item"
           }
         }
       }
     },
-    "v1order_pay_request": {
+    "v1OrderPayRequest": {
       "type": "object",
       "properties": {
         "orderId": {
@@ -292,10 +292,10 @@
       },
       "title": "OrderPay"
     },
-    "v1order_pay_response": {
+    "v1OrderPayResponse": {
       "type": "object"
     },
-    "v1stocks_info_response": {
+    "v1StocksInfoResponse": {
       "type": "object",
       "properties": {
         "count": {

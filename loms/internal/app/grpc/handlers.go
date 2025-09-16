@@ -34,8 +34,8 @@ func NewServer(lomsService LomsService) *Server {
 }
 
 func (s *Server) OrderCreate(ctx context.Context, req *loms.OrderCreateRequest) (*loms.OrderCreateResponse, error) {
-	daoItems := toDaoItems(req.Items)
-	orderID, err := s.lomsService.CreateOrder(ctx, req.UserId, daoItems)
+	daoItems := toDaoItems(req.GetItems())
+	orderID, err := s.lomsService.CreateOrder(ctx, req.GetUserId(), daoItems)
 
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -51,7 +51,7 @@ func (s *Server) OrderCreate(ctx context.Context, req *loms.OrderCreateRequest) 
 }
 
 func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*loms.OrderInfoResponse, error) {
-	order, err := s.lomsService.GetOrderInfo(ctx, req.OrderId)
+	order, err := s.lomsService.GetOrderInfo(ctx, req.GetOrderId())
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
@@ -69,7 +69,7 @@ func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*lo
 }
 
 func (s *Server) OrderPay(ctx context.Context, req *loms.OrderPayRequest) (*loms.OrderPayResponse, error) {
-	if err := s.lomsService.PayOrder(ctx, req.OrderId); err != nil {
+	if err := s.lomsService.PayOrder(ctx, req.GetOrderId()); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
 		}
@@ -83,7 +83,7 @@ func (s *Server) OrderPay(ctx context.Context, req *loms.OrderPayRequest) (*loms
 }
 
 func (s *Server) OrderCancel(ctx context.Context, req *loms.OrderCancelRequest) (*loms.OrderCancelResponse, error) {
-	err := s.lomsService.CancelOrder(ctx, req.OrderId)
+	err := s.lomsService.CancelOrder(ctx, req.GetOrderId())
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
@@ -98,7 +98,7 @@ func (s *Server) OrderCancel(ctx context.Context, req *loms.OrderCancelRequest) 
 }
 
 func (s *Server) StocksInfo(ctx context.Context, req *loms.StocksInfoRequest) (*loms.StocksInfoResponse, error) {
-	stocksAvailable, err := s.lomsService.GetStockInfo(ctx, req.Sku)
+	stocksAvailable, err := s.lomsService.GetStockInfo(ctx, req.GetSku())
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "stock not found")

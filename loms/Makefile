@@ -14,8 +14,8 @@ run: build
 run-migrations:
 	echo "run migrations"
 
-PKGS_UNDER_TEST := ./internal/app/grpc ./internal/domain/service
-COVERPKG := ./internal/app/grpc,./internal/domain/service
+PKGS_UNDER_TEST := ./internal/app/grpc ./internal/domain/service/loms
+COVERPKG := ./internal/app/grpc,./internal/domain/service/loms
 .PHONY: test-cover
 test-cover:
 	@echo ">> go test with coverage (unit)"
