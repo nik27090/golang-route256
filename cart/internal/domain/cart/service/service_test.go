@@ -29,6 +29,8 @@ func TestCartService_AddItemToCart(t *testing.T) {
 			prepare: func(td testDeps) {
 				td.productService.GetOneProductBySkuMock.Return(&model.Product{Sku: 10, Name: "P", Price: 100}, nil)
 				td.repository.AddItemMock.Return(nil)
+				td.lomsClient.StocksInfoMock.Return(4, nil)
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 1, SkuID: 10, Count: 1}}, nil)
 			},
 			arg: model.Item{UserID: 1, SkuID: 10, Count: 2},
 			err: nil,
@@ -46,9 +48,21 @@ func TestCartService_AddItemToCart(t *testing.T) {
 			prepare: func(td testDeps) {
 				td.productService.GetOneProductBySkuMock.Return(&model.Product{Name: "A", Price: 500, Sku: 3}, nil)
 				td.repository.AddItemMock.Return(dbDownErr)
+				td.lomsClient.StocksInfoMock.Return(4, nil)
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 1, SkuID: 10, Count: 1}}, nil)
 			},
 			arg: model.Item{UserID: 2, SkuID: 3, Count: 1},
 			err: dbDownErr,
+		},
+		{
+			name: "stock overflow",
+			prepare: func(td testDeps) {
+				td.productService.GetOneProductBySkuMock.Return(&model.Product{Sku: 10, Name: "P", Price: 100}, nil)
+				td.lomsClient.StocksInfoMock.Return(1, nil)
+				td.repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 1, SkuID: 10, Count: 1}}, nil)
+			},
+			arg: model.Item{UserID: 1, SkuID: 10, Count: 2},
+			err: model.ErrStockOverflow,
 		},
 	}
 

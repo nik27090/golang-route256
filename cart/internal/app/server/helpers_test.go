@@ -9,6 +9,8 @@ import (
 	csmock "route256/cart/internal/app/server/minimock"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/gojuno/minimock/v3"
 	"github.com/stretchr/testify/assert"
 )
@@ -32,6 +34,7 @@ func newSuite(t *testing.T) *suite {
 	mux.HandleFunc("POST /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.AddItemToCartHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.DeleteItemHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart", s.ClearCartHandler)
+	mux.HandleFunc("POST  /checkout/{"+server.UserID+"}", s.CheckoutHandler)
 
 	return &suite{
 		t:               t,
@@ -51,11 +54,11 @@ func do(mux http.Handler, method, path string, body []byte, hdr map[string]strin
 	return rr
 }
 
-func doJSON(mux http.Handler, method, path string, payload any) *httptest.ResponseRecorder {
+func (s *suite) DoJSON(mux http.Handler, method, path string, payload any) *httptest.ResponseRecorder {
 	if payload != nil {
 		body, err := json.Marshal(payload)
 		if err != nil {
-			panic(err)
+			require.NoError(s.t, err, "marshal JSON payload")
 		}
 		return do(mux, method, path, body, map[string]string{"Content-Type": "application/json"})
 	}

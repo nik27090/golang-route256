@@ -1,0 +1,106 @@
+syntax = "proto3";
+package loms.v1;
+
+option go_package = "route256/loms/pkg/loms/v1;loms";
+
+import "google/api/annotations.proto";
+import "validate/validate.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+
+option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_swagger) = {
+  info: {
+    title: "LOMS API";
+    version: "1.0.0";
+  };
+  schemes: HTTP;
+  host: "localhost:8084";
+  base_path: "/";
+  consumes: "application/json";
+  produces: "application/json";
+};
+
+service Loms {
+  rpc OrderCreate(OrderCreateRequest) returns (OrderCreateResponse) {
+    option (google.api.http) = {
+      post: "/order/create",
+      body: "*"
+    };
+  }
+  rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse) {
+    option (google.api.http) = {
+      get: "/order/info"
+    };
+  }
+  rpc OrderPay(OrderPayRequest) returns (OrderPayResponse) {
+    option (google.api.http) = {
+      post: "/order/pay",
+      body: "*"
+    };
+  }
+  rpc OrderCancel(OrderCancelRequest) returns (OrderCancelResponse) {
+    option (google.api.http) = {
+      post: "/order/cancel",
+      body: "*"
+    };
+  }
+  rpc StocksInfo(StocksInfoRequest) returns (StocksInfoResponse) {
+    option (google.api.http) = {
+      get: "/stock/info"
+    };
+  }
+}
+
+
+// OrderCreate
+message OrderCreateRequest {
+  int64 user_id = 1 [(validate.rules).int64.gte = 1];
+  repeated Item items = 2 [
+    (validate.rules).repeated = {
+      min_items: 1,
+      items: { message: { required: true } }
+    }
+  ];
+}
+
+message OrderCreateResponse{
+  int64 order_id = 1;
+}
+
+// OrderInfo
+message OrderInfoRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
+}
+
+message OrderInfoResponse {
+  string status = 1; //  (new | awaiting payment | failed | paid | cancelled)
+  int64 user_id = 2;
+  repeated Item items = 3;
+}
+
+// OrderPay
+message OrderPayRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
+}
+
+message OrderPayResponse {}
+
+// OrderCancel
+message OrderCancelRequest {
+  int64 order_id = 1 [(validate.rules).int64.gte = 1];
+}
+
+message OrderCancelResponse {}
+
+// StocksInfo
+message StocksInfoRequest {
+  int64 sku = 1 [(validate.rules).int64.gte = 1];
+}
+message StocksInfoResponse {
+  uint32 count = 1;
+}
+
+// common
+message Item {
+  int64 sku = 1 [(validate.rules).int64.gte = 1];
+  uint32 count = 2 [(validate.rules).uint32.gt = 0];
+}

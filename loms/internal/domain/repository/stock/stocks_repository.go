@@ -1,0 +1,136 @@
+package stock_repository
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/repository"
+	"sync"
+)
+
+//go:embed assets/stock-data.json
+var embeddedFS embed.FS
+
+type StocksRepository struct {
+	mu   sync.RWMutex
+	data map[int64]dao.Stock // stockID -> Stock
+}
+
+func newStocksRepository() *StocksRepository {
+	return &StocksRepository{
+		data: make(map[int64]dao.Stock),
+	}
+}
+
+func (repo *StocksRepository) loadFromReader(rd io.Reader) error {
+	var stocks []dao.Stock
+	if err := json.NewDecoder(rd).Decode(&stocks); err != nil {
+		return fmt.Errorf("decode stocks: %w", err)
+	}
+	repo.data = make(map[int64]dao.Stock, len(stocks))
+	for _, s := range stocks {
+		repo.data[s.SkuID] = s
+	}
+	return nil
+}
+
+func NewStocksRepository() (*StocksRepository, error) {
+	f, err := embeddedFS.Open("assets/stock-data.json")
+	if err != nil {
+		return nil, fmt.Errorf("open embedded stock-data.json: %w", err)
+	}
+	defer f.Close()
+
+	r := newStocksRepository()
+	if err := r.loadFromReader(f); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func (repo *StocksRepository) GetByID(_ context.Context, id int64) (dao.Stock, error) {
+	repo.mu.RLock()
+	defer repo.mu.RUnlock()
+
+	stock, ok := repo.data[id]
+	if !ok {
+		log.Printf("Stock with id %d not found", id)
+		return dao.Stock{}, repository.ErrNotFound
+	}
+	return stock, nil
+}
+
+func (repo *StocksRepository) Update(_ context.Context, newStock dao.Stock) error {
+	repo.mu.Lock()
+	defer repo.mu.Unlock()
+
+	_, ok := repo.data[newStock.SkuID]
+	if !ok {
+		log.Printf("Stock with id %d not found", newStock.SkuID)
+		return repository.ErrNotFound
+	}
+	repo.data[newStock.SkuID] = newStock
+	return nil
+}
+
+func (repo *StocksRepository) Reserve(_ context.Context, items []dao.Item) error {
+	repo.mu.Lock()
+	defer repo.mu.Unlock()
+
+	for _, item := range items {
+		stock, ok := repo.data[item.SkuID]
+		if !ok {
+			return repository.ErrNotFound
+		}
+		available := stock.TotalCount - stock.ReservedCount
+		if available < item.Count {
+			log.Printf("Stock with id %d is not enough", item.SkuID)
+			return repository.ErrStockLimitIsNotEnough
+		}
+	}
+
+	for _, item := range items {
+		stock := repo.data[item.SkuID]
+		stock.ReservedCount += item.Count
+		repo.data[item.SkuID] = stock
+	}
+
+	return nil
+}
+
+func (repo *StocksRepository) Apply(_ context.Context, items []dao.Item) error {
+	repo.mu.Lock()
+	defer repo.mu.Unlock()
+
+	for _, item := range items {
+		stock, ok := repo.data[item.SkuID]
+		if !ok {
+			return repository.ErrNotFound
+		}
+		stock.ReservedCount -= item.Count
+		stock.TotalCount -= item.Count
+		repo.data[item.SkuID] = stock
+	}
+
+	return nil
+}
+
+func (repo *StocksRepository) Cancel(_ context.Context, items []dao.Item) error {
+	repo.mu.Lock()
+	defer repo.mu.Unlock()
+
+	for _, item := range items {
+		stock, ok := repo.data[item.SkuID]
+		if !ok {
+			return repository.ErrNotFound
+		}
+		stock.ReservedCount -= item.Count
+		repo.data[item.SkuID] = stock
+	}
+
+	return nil
+}

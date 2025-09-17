@@ -1,7 +1,9 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"strconv"
 )
 
@@ -9,16 +11,19 @@ import (
 func (s *Server) ClearCartHandler(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "Invalid User ID")
+		slog.Error("clear cart error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 		return
 	}
 	if userID < 1 {
-		WriteError(w, http.StatusBadRequest, "Идентификатор пользователя должен быть натуральным числом (больше нуля)\n")
+		slog.Error("clear cart error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusBadRequest, http_errors.ErrUserIDMustBeNaturalNumber)
 		return
 	}
 
 	if err := s.cartService.ClearCartByUserID(r.Context(), uint64(userID)); err != nil {
-		WriteError(w, http.StatusInternalServerError, "Cannot clear cart")
+		slog.Error("clear cart error", "user_id", userID, "error", err)
+		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return
 	}
 

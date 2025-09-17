@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	http_errors "route256/cart/internal/infra/http/errors"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -27,16 +28,16 @@ func (r DeleteItemRequest) Validate() *model.HTTPError {
 			case userID:
 				return &model.HTTPError{
 					Code:    http.StatusBadRequest,
-					Message: "Идентификатор пользователя должен быть натуральным числом (больше нуля)",
+					Message: http_errors.ErrUserIDMustBeNaturalNumber,
 				}
 			case skuID:
 				return &model.HTTPError{
 					Code:    http.StatusBadRequest,
-					Message: "SKU должен быть натуральным числом (больше нуля)",
+					Message: http_errors.ErrSkuIDMustBeNaturalNumber,
 				}
 			}
 		}
 	}
 
-	return &model.HTTPError{Code: http.StatusBadRequest, Message: "Некорректный запрос"}
+	return &model.HTTPError{Code: http.StatusBadRequest, Message: http_errors.ErrInvalidRequest}
 }

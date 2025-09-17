@@ -8,6 +8,7 @@ import (
 	csMock "route256/cart/internal/app/server/minimock"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	http_errors "route256/cart/internal/infra/http/errors"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -29,7 +30,7 @@ func TestGetCartHandler(t *testing.T) {
 			path: "/user/abc/cart",
 			mock: func(_ *csMock.CartServiceMock) {},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				assertJSONError(t, rr, http.StatusBadRequest, "Invalid User ID")
+				assertJSONError(t, rr, http.StatusBadRequest, http_errors.ErrInvalidUserID)
 			},
 		},
 		{
@@ -39,7 +40,7 @@ func TestGetCartHandler(t *testing.T) {
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
 				assertJSONError(
 					t, rr, http.StatusBadRequest,
-					"Идентификатор пользователя должен быть натуральным числом (больше нуля)\n",
+					http_errors.ErrUserIDMustBeNaturalNumber,
 				)
 			},
 		},
@@ -50,7 +51,7 @@ func TestGetCartHandler(t *testing.T) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(42)).Return(nil, model.ErrCartNotFound)
 			},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				assertJSONError(t, rr, http.StatusNotFound, "Cart not found")
+				assertJSONError(t, rr, http.StatusNotFound, http_errors.ErrCartNotFound)
 			},
 		},
 		{
@@ -60,7 +61,7 @@ func TestGetCartHandler(t *testing.T) {
 				cs.GetCartMock.Expect(minimock.AnyContext, uint64(42)).Return(nil, errors.New("boom"))
 			},
 			check: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				assertJSONError(t, rr, http.StatusInternalServerError, "Cannot get cart")
+				assertJSONError(t, rr, http.StatusInternalServerError, http_errors.ErrInternalServer)
 			},
 		},
 		{
@@ -105,7 +106,7 @@ func TestGetCartHandler(t *testing.T) {
 			suite := newSuite(t)
 			tt.mock(suite.cartServiceMock)
 
-			rr := doJSON(suite.mux, http.MethodGet, tt.path, nil)
+			rr := suite.DoJSON(suite.mux, http.MethodGet, tt.path, nil)
 			tt.check(t, rr)
 		})
 	}

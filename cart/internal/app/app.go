@@ -10,6 +10,7 @@ import (
 	"route256/cart/internal/domain/cart/repository"
 	cartService "route256/cart/internal/domain/cart/service"
 	productService "route256/cart/internal/domain/product/service"
+	"route256/cart/internal/infra/clients"
 	"route256/cart/internal/infra/config"
 	"route256/cart/internal/infra/http/middlewares"
 	"time"
@@ -66,8 +67,14 @@ func (app *App) bootstrapHandlers() http.Handler {
 		panic(err)
 	}
 
+	lomsAddress := net.JoinHostPort(app.config.LomsService.Host, fmt.Sprint(app.config.LomsService.Port))
+	lomsClient, err := clients.NewLomsClient(lomsAddress)
+	if err != nil {
+		panic(err)
+	}
+
 	memRepo := repository.NewInMemoryRepository()
-	cs := cartService.New(memRepo, ps)
+	cs := cartService.New(memRepo, ps, lomsClient)
 	s := server.New(cs)
 
 	mux := http.NewServeMux()
@@ -76,6 +83,7 @@ func (app *App) bootstrapHandlers() http.Handler {
 	mux.HandleFunc("POST /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.AddItemToCartHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.DeleteItemHandler)
 	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart", s.ClearCartHandler)
+	mux.HandleFunc("POST  /checkout/{"+server.UserID+"}", s.CheckoutHandler)
 
 	limited := middlewares.BodyLimit(maxRequestBodyBytes)(mux)
 

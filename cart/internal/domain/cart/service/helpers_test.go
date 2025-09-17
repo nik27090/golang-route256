@@ -12,6 +12,7 @@ type testDeps struct {
 	mc             *minimock.Controller
 	repository     *mocks.RepositoryMock
 	productService *mocks.ProductServiceMock
+	lomsClient     *mocks.LomsClientInterfaceMock
 	sut            *service.CartService
 }
 
@@ -22,13 +23,15 @@ func newTestDeps(t *testing.T) testDeps {
 
 	repo := mocks.NewRepositoryMock(t)
 	ps := mocks.NewProductServiceMock(t)
+	lomsClient := mocks.NewLomsClientInterfaceMock(t)
 
-	sut := service.New(repo, ps)
+	sut := service.New(repo, ps, lomsClient)
 
 	return testDeps{
 		mc:             mc,
 		repository:     repo,
 		productService: ps,
+		lomsClient:     lomsClient,
 		sut:            sut,
 	}
 }
