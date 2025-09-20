@@ -119,3 +119,97 @@ func TestDB_StockRepository(t *testing.T) {
 		assert.EqualValues(t, expectedReservedCount, st.ReservedCount)
 	})
 }
+
+func TestDB_OrderRepository(t *testing.T) {
+	t.Parallel()
+
+	t.Run("InsertOrder", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			ctx    = context.Background()
+			userID = int64(42)
+			status = "new"
+		)
+
+		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
+			UserID: userID, Status: status,
+		})
+		require.NoError(t, err)
+		assert.EqualValues(t, userID, ins.UserID)
+		assert.EqualValues(t, status, ins.Status)
+	})
+
+	t.Run("InsertOrderItem", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			ctx       = context.Background()
+			userID    = int64(77)
+			newStatus = "new"
+		)
+
+		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
+			UserID: userID, Status: newStatus,
+		})
+		require.NoError(t, err)
+
+		err = q(t).InsertOrderItem(ctx, dbgen.InsertOrderItemParams{
+			OrderID: ins.ID,
+			SkuID:   10001,
+			Count:   2,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("GetOrder", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			ctx             = context.Background()
+			userID          = int64(99)
+			statusNew       = "new"
+			skuID           = int64(30816475)
+			count           = int32(2)
+			expectedRowsLen = 1
+		)
+
+		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
+			UserID: userID, Status: statusNew,
+		})
+		require.NoError(t, err)
+
+		err = q(t).InsertOrderItem(ctx, dbgen.InsertOrderItemParams{
+			OrderID: ins.ID, SkuID: skuID, Count: count,
+		})
+		require.NoError(t, err)
+
+		rows, err := q(t).GetOrder(ctx, ins.ID)
+		require.NoError(t, err)
+		assert.EqualValues(t, expectedRowsLen, len(rows))
+		assert.EqualValues(t, statusNew, rows[0].Status)
+		assert.EqualValues(t, userID, rows[0].UserID)
+		assert.EqualValues(t, skuID, rows[0].SkuID.Int64)
+		assert.EqualValues(t, count, rows[0].Count.Int32)
+	})
+
+	t.Run("UpdateOrderStatusCAS", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			ctx                   = context.Background()
+			userID                = int64(55)
+			statusNew             = "new"
+			statusAwaitingPayment = "awaiting payment"
+		)
+
+		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{UserID: userID, Status: statusNew})
+		require.NoError(t, err)
+
+		upd, err := q(t).UpdateOrderStatusCAS(ctx, dbgen.UpdateOrderStatusCASParams{
+			ID: ins.ID, Status: "new", Status_2: statusAwaitingPayment,
+		})
+		require.NoError(t, err)
+		assert.EqualValues(t, statusAwaitingPayment, upd.Status)
+	})
+}
