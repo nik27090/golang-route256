@@ -25,43 +25,52 @@ type StocksRepository interface {
 	Cancel(ctx context.Context, items []dao.Item) error
 }
 
+type TxManager interface {
+	WithReadCommitted(ctx context.Context, fn func(ctx context.Context) error) error
+	WithRepeatableRead(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
 type LomsService struct {
 	orderRepository OrderRepository
 	stockRepository StocksRepository
+	txManager       TxManager
 }
 
-func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository) *LomsService {
+func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository, tx TxManager) *LomsService {
 	return &LomsService{
 		orderRepository: orderRepository,
 		stockRepository: stockRepository,
+		txManager:       tx,
 	}
 }
 
 func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error) {
-	insertedOrder, err := l.orderRepository.Insert(ctx, dao.Order{
-		UserID: userID,
-		Status: dao.OrderStatusNew,
-		Items:  items,
+	var newID int64
+	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+		insertedOrder, err := l.orderRepository.Insert(ctx, dao.Order{
+			UserID: userID, Status: dao.OrderStatusNew, Items: items,
+		})
+		if err != nil {
+			return status.Error(codes.Internal, "internal error")
+		}
+
+		if e := l.stockRepository.Reserve(ctx, items); e != nil {
+			_, _ = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
+			return e
+		}
+
+		ord, err := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
+		if err != nil {
+			return status.Error(codes.Internal, "internal error")
+		}
+
+		newID = ord.ID
+		return nil
 	})
 	if err != nil {
-		return 0, status.Error(codes.Internal, "internal error")
-	}
-
-	err = l.stockRepository.Reserve(ctx, items)
-	if err != nil {
-		_, err2 := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
-		if err2 != nil {
-			return 0, err2
-		}
 		return 0, err
 	}
-
-	order, err := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
-	if err != nil {
-		return 0, status.Error(codes.Internal, "internal error")
-	}
-
-	return order.ID, nil
+	return newID, nil
 }
 
 func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error) {
@@ -74,57 +83,44 @@ func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order
 }
 
 func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
-	order, err := l.orderRepository.Get(ctx, orderID)
-	if err != nil {
-		return err
-	}
-
-	if order.Status == dao.OrderStatusPaid {
-		return nil
-	}
-
-	if order.Status != dao.OrderStatusAwaitingPayment {
-		return ErrOrderIsNotAwaitingPayment
-	}
-
-	err = l.stockRepository.Apply(ctx, order.Items)
-	if err != nil {
-		return err
-	}
-
-	order, err = l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusPaid)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
-	order, err := l.orderRepository.Get(ctx, orderID)
-	if err != nil {
-		return err
-	}
-
-	if order.Status == dao.OrderStatusCancelled {
-		return nil
-	}
-
-	if order.Status == dao.OrderStatusAwaitingPayment {
-		order, err = l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusCancelled)
-		if err != nil {
-			return nil
-		}
-
-		err = l.stockRepository.Cancel(ctx, order.Items)
+	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+		order, err := l.orderRepository.Get(ctx, orderID)
 		if err != nil {
 			return err
 		}
-	} else {
-		return ErrOrderIsNotAwaitingPayment
-	}
+		if order.Status == dao.OrderStatusPaid {
+			return nil
+		}
+		if order.Status != dao.OrderStatusAwaitingPayment {
+			return ErrOrderIsNotAwaitingPayment
+		}
 
-	return nil
+		if e := l.stockRepository.Apply(ctx, order.Items); e != nil {
+			return e
+		}
+		_, err = l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusPaid)
+		return err
+	})
+}
+
+func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
+	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+		order, err := l.orderRepository.Get(ctx, orderID)
+		if err != nil {
+			return err
+		}
+		if order.Status == dao.OrderStatusCancelled {
+			return nil
+		}
+		if order.Status != dao.OrderStatusAwaitingPayment {
+			return ErrOrderIsNotAwaitingPayment
+		}
+
+		if _, err := l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusCancelled); err != nil {
+			return err
+		}
+		return l.stockRepository.Cancel(ctx, order.Items)
+	})
 }
 
 func (l LomsService) GetStockInfo(ctx context.Context, skuID int64) (uint32, error) {
@@ -133,5 +129,10 @@ func (l LomsService) GetStockInfo(ctx context.Context, skuID int64) (uint32, err
 		return 0, err
 	}
 
-	return stock.TotalCount - stock.ReservedCount, nil
+	avail := int64(stock.TotalCount) - int64(stock.ReservedCount)
+	if avail < 0 {
+		return 0, nil
+	}
+
+	return uint32(avail), nil // #nosec G115
 }

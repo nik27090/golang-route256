@@ -5,6 +5,7 @@ import (
 	"route256/loms/internal/domain/repository"
 	loms_service "route256/loms/internal/domain/service/loms"
 	loms_service_test "route256/loms/internal/domain/service/loms/minimock"
+	postgres "route256/loms/internal/infra/db"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -26,9 +27,10 @@ func newSuite(t *testing.T) *suite {
 	t.Helper()
 	mc := minimock.NewController(t)
 
+	tm := postgres.NoopTxManager{}
 	or := loms_service_test.NewOrderRepositoryMock(mc)
 	sr := loms_service_test.NewStocksRepositoryMock(mc)
-	sut := loms_service.NewLomsService(or, sr)
+	sut := loms_service.NewLomsService(or, sr, tm)
 
 	return &suite{
 		t:   t,

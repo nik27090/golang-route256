@@ -4,3 +4,4 @@
 **/*.pb.validate.go  -diff
 **/*_grpc.pb.go      -diff
 **/*.swagger.json    -diff
+**/gen/* -diff

@@ -13,7 +13,10 @@ import (
 	stock_repository "route256/loms/internal/domain/repository/stock"
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
+	postgres "route256/loms/internal/infra/db"
+	"route256/loms/migrations"
 	"route256/loms/pkg/api/loms/v1"
+	"strings"
 	"time"
 
 	"github.com/go-openapi/runtime/middleware"
@@ -32,10 +35,17 @@ type App struct {
 
 	grpcServer *grpc.Server
 	httpServer *http.Server
+
+	closeFuncs []func()
 }
 
 //go:embed http/openapiv2/loms.swagger.json
 var swaggerDoc []byte
+
+const (
+	postgresStorage = "postgres"
+	memoryStorage   = "memory"
+)
 
 func NewApp(configPath string) (*App, error) {
 	cfg, err := config.LoadConfig(configPath)
@@ -53,13 +63,65 @@ func NewApp(configPath string) (*App, error) {
 		httpAddr: net.JoinHostPort(cfg.Service.Host, fmt.Sprint(cfg.Service.HTTPPort)),
 	}
 
-	orderRepository := order_repository.NewOrderRepository()
-	stocksRepository, err := stock_repository.NewStocksRepository()
-	if err != nil {
-		return nil, errors.Wrap(err, "repository.NewStocksRepository")
+	storage := strings.ToLower(os.Getenv("LOMS_STORAGE"))
+	if storage == "" {
+		storage = postgresStorage
+	}
+	slog.Info("initializing repositories", "storage", storage)
+
+	var (
+		orderRepository  loms_service.OrderRepository
+		stocksRepository loms_service.StocksRepository
+		txManager        loms_service.TxManager
+	)
+
+	switch storage {
+	case memoryStorage:
+		orderRepository = order_repository.NewOrderRepository()
+		stocksRepository, err = stock_repository.NewStocksRepository()
+		if err != nil {
+			return nil, errors.Wrap(err, "repository.NewStocksRepository")
+		}
+		txManager = postgres.NoopTxManager{}
+	case postgresStorage:
+		masterDSN := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable",
+			cfg.DBMaster.User, cfg.DBMaster.Password, cfg.DBMaster.Host, cfg.DBMaster.Port, cfg.DBMaster.DBName,
+		)
+
+		if er := migrations.Up(context.Background(), masterDSN); er != nil {
+			return nil, errors.Wrap(er, "apply goose migrations")
+		}
+
+		masterPool, er := postgres.NewPool(context.Background(), masterDSN)
+		if er != nil {
+			return nil, errors.Wrap(er, "pg master pool")
+		}
+		app.closeFuncs = append(app.closeFuncs, func() { masterPool.Close() })
+
+		replicaPool := masterPool
+		if cfg.DBReplica.Host != "" {
+			replicaDSN := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable",
+				cfg.DBReplica.User, cfg.DBReplica.Password, cfg.DBReplica.Host, cfg.DBReplica.Port, cfg.DBReplica.DBName,
+			)
+			if rp, e := postgres.NewPool(context.Background(), replicaDSN); e == nil {
+				replicaPool = rp
+				app.closeFuncs = append(app.closeFuncs, func() { rp.Close() })
+			} else {
+				slog.Warn("fallback to master for reads; cannot open replica", "err", err)
+				return nil, errors.Wrap(e, "open replica pool")
+			}
+			app.closeFuncs = append(app.closeFuncs, func() { replicaPool.Close() })
+		}
+
+		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
+		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool)
+
+		txManager = postgres.NewTxManager(masterPool)
+	default:
+		return nil, fmt.Errorf("unknown LOMS_STORAGE=%q (use 'postgres' or 'memory')", storage)
 	}
 
-	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository)
+	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager)
 
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(grpcApp.ValidationInterceptor()))
 	reflection.Register(grpcServer)
@@ -129,6 +191,9 @@ func (a *App) Run(ctx context.Context) error {
 		<-ctx.Done()
 		a.grpcServer.GracefulStop()
 		_ = a.httpServer.Shutdown(ctx)
+		for i := len(a.closeFuncs) - 1; i >= 0; i-- {
+			a.closeFuncs[i]()
+		}
 	}()
 
 	log.Printf("starting LOMS: gRPC %s, HTTP %s", a.grpcAddr, a.httpAddr)
