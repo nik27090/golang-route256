@@ -48,6 +48,10 @@ type TxManager struct{ pool *pgxpool.Pool }
 func NewTxManager(pool *pgxpool.Pool) *TxManager { return &TxManager{pool: pool} }
 
 func (m *TxManager) withTx(ctx context.Context, opts pgx.TxOptions, fn func(ctx context.Context) error) (err error) {
+	if _, ok := TxFromCtx(ctx); ok {
+		return fn(ctx)
+	}
+
 	tx, err := m.pool.BeginTx(ctx, opts)
 	if err != nil {
 		return err

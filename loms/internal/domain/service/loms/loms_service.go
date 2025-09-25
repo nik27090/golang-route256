@@ -3,9 +3,6 @@ package loms_service
 import (
 	"context"
 	"route256/loms/internal/domain/dao"
-
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 //go:generate minimock -i OrderRepository -o ./minimock/order_repository_mock.go -n OrderRepositoryMock -p loms_service_test
@@ -45,32 +42,48 @@ func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepos
 }
 
 func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error) {
-	var newID int64
+	var insertedOrder dao.Order
+
 	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
-		insertedOrder, err := l.orderRepository.Insert(ctx, dao.Order{
+		order, err := l.orderRepository.Insert(ctx, dao.Order{
 			UserID: userID, Status: dao.OrderStatusNew, Items: items,
 		})
 		if err != nil {
-			return status.Error(codes.Internal, "internal error")
+			return err
 		}
-
-		if e := l.stockRepository.Reserve(ctx, items); e != nil {
-			_, _ = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
-			return e
-		}
-
-		ord, err := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
-		if err != nil {
-			return status.Error(codes.Internal, "internal error")
-		}
-
-		newID = ord.ID
+		insertedOrder = order
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
-	return newID, nil
+
+	reserveError := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+		if e := l.stockRepository.Reserve(ctx, items); e != nil {
+			return e
+		}
+		return nil
+	})
+
+	err = l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+		if reserveError != nil {
+			_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
+			if err != nil {
+				return err
+			}
+			return reserveError
+		}
+		_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return insertedOrder.ID, nil
 }
 
 func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error) {

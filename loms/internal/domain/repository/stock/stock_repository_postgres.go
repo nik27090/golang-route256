@@ -14,33 +14,18 @@ import (
 )
 
 type PostgresStocksRepository struct {
-	master *pgxpool.Pool
-	read   *pgxpool.Pool
-	qm     *dbgen.Queries // на master
-	qr     *dbgen.Queries // на replica (или master)
+	q *dbgen.Queries
 }
 
 func NewPostgresStocksRepository(master, replica *pgxpool.Pool) *PostgresStocksRepository {
 	if replica == nil {
 		replica = master
 	}
-	return &PostgresStocksRepository{
-		master: master,
-		read:   replica,
-		qm:     dbgen.New(master),
-		qr:     dbgen.New(replica),
-	}
-}
-
-func (r *PostgresStocksRepository) q(ctx context.Context) (*dbgen.Queries, pgx.Tx, bool) {
-	if tx, ok := postgres.TxFromCtx(ctx); ok {
-		return r.qm.WithTx(tx), tx, true
-	}
-	return r.qm, nil, false
+	return &PostgresStocksRepository{q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica})}
 }
 
 func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
-	s, err := r.qr.GetStock(ctx, id)
+	s, err := r.q.GetStock(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return dao.Stock{}, repository.ErrNotFound
@@ -55,8 +40,7 @@ func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.S
 }
 
 func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) error {
-	q, _, _ := r.q(ctx)
-	return q.UpdateStock(ctx, dbgen.UpdateStockParams{
+	return r.q.UpdateStock(ctx, dbgen.UpdateStockParams{
 		SkuID:         st.SkuID,
 		TotalCount:    int32(st.TotalCount),    // #nosec G115
 		ReservedCount: int32(st.ReservedCount), // #nosec G115
@@ -64,18 +48,8 @@ func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) err
 }
 
 func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
-	q, tx, hasTx := r.q(ctx)
-	var err error
-	if !hasTx {
-		if tx, err = r.master.Begin(ctx); err != nil {
-			return err
-		}
-		q = r.qm.WithTx(tx)
-		defer func() { _ = tx.Rollback(ctx) }()
-	}
-
 	for _, it := range items {
-		affected, er := q.TryReserve(ctx, dbgen.TryReserveParams{
+		affected, er := r.q.TryReserve(ctx, dbgen.TryReserveParams{
 			SkuID:         it.SkuID,
 			ReservedCount: int32(it.Count), // #nosec G115
 		})
@@ -86,67 +60,41 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 			return repository.ErrStockLimitIsNotEnough
 		}
 	}
-
-	if !hasTx {
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
 func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) error {
-	q, tx, hasTx := r.q(ctx)
-	var err error
-	if !hasTx {
-		if tx, err = r.master.Begin(ctx); err != nil {
-			return err
-		}
-		q = r.qm.WithTx(tx)
-		defer func() { _ = tx.Rollback(ctx) }()
+	if len(items) == 0 {
+		return nil
 	}
+
+	skus := make([]int64, 0, len(items))
+	counts := make([]int32, 0, len(items))
 
 	for _, it := range items {
-		if err := q.ApplyOne(ctx, dbgen.ApplyOneParams{
-			SkuID:         it.SkuID,
-			ReservedCount: int32(it.Count), // #nosec G115
-		}); err != nil {
-			return err
-		}
+		skus = append(skus, it.SkuID)
+		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
 
-	if !hasTx {
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.q.Apply(ctx, dbgen.ApplyParams{
+		SkuID: skus,
+		Needs: counts,
+	})
 }
 
 func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item) error {
-	q, tx, hasTx := r.q(ctx)
-	var err error
-	if !hasTx {
-		if tx, err = r.master.Begin(ctx); err != nil {
-			return err
-		}
-		q = r.qm.WithTx(tx)
-		defer func() { _ = tx.Rollback(ctx) }()
+	if len(items) == 0 {
+		return nil
 	}
 
+	skus := make([]int64, 0, len(items))
+	counts := make([]int32, 0, len(items))
 	for _, it := range items {
-		if err := q.DecReserve(ctx, dbgen.DecReserveParams{
-			SkuID:         it.SkuID,
-			ReservedCount: int32(it.Count), // #nosec G115
-		}); err != nil {
-			return err
-		}
+		skus = append(skus, it.SkuID)
+		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
-
-	if !hasTx {
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.q.DecReserve(ctx, dbgen.DecReserveParams{
+		SkuID: skus,
+		Needs: counts,
+	})
 }

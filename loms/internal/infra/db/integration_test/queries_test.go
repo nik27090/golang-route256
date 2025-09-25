@@ -61,8 +61,8 @@ func TestDB_StockRepository(t *testing.T) {
 		)
 
 		err := q(t).DecReserve(ctx, dbgen.DecReserveParams{
-			SkuID:         skuID,
-			ReservedCount: reservedCount,
+			SkuID: []int64{skuID},
+			Needs: []int32{reservedCount},
 		})
 		require.NoError(t, err)
 
@@ -82,9 +82,9 @@ func TestDB_StockRepository(t *testing.T) {
 			expectedReservedCount = int32(0)
 		)
 
-		err := q(t).ApplyOne(ctx, dbgen.ApplyOneParams{
-			SkuID:         skuID,
-			ReservedCount: reservedCount,
+		err := q(t).Apply(ctx, dbgen.ApplyParams{
+			SkuID: []int64{skuID},
+			Needs: []int32{reservedCount},
 		})
 		require.NoError(t, err)
 
@@ -133,7 +133,7 @@ func TestDB_OrderRepository(t *testing.T) {
 		)
 
 		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
-			UserID: userID, Status: status,
+			UserID: userID, Status: dbgen.OrderStatus(status),
 		})
 		require.NoError(t, err)
 		assert.EqualValues(t, userID, ins.UserID)
@@ -150,7 +150,7 @@ func TestDB_OrderRepository(t *testing.T) {
 		)
 
 		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
-			UserID: userID, Status: newStatus,
+			UserID: userID, Status: dbgen.OrderStatus(newStatus),
 		})
 		require.NoError(t, err)
 
@@ -175,7 +175,7 @@ func TestDB_OrderRepository(t *testing.T) {
 		)
 
 		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{
-			UserID: userID, Status: statusNew,
+			UserID: userID, Status: dbgen.OrderStatus(statusNew),
 		})
 		require.NoError(t, err)
 
@@ -203,11 +203,11 @@ func TestDB_OrderRepository(t *testing.T) {
 			statusAwaitingPayment = "awaiting payment"
 		)
 
-		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{UserID: userID, Status: statusNew})
+		ins, err := q(t).InsertOrder(ctx, dbgen.InsertOrderParams{UserID: userID, Status: dbgen.OrderStatus(statusNew)})
 		require.NoError(t, err)
 
 		upd, err := q(t).UpdateOrderStatusCAS(ctx, dbgen.UpdateOrderStatusCASParams{
-			ID: ins.ID, Status: "new", Status_2: statusAwaitingPayment,
+			ID: ins.ID, OldStatus: dbgen.OrderStatus(statusNew), NewStatus: dbgen.OrderStatus(statusAwaitingPayment),
 		})
 		require.NoError(t, err)
 		assert.EqualValues(t, statusAwaitingPayment, upd.Status)

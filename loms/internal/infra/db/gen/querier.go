@@ -9,11 +9,10 @@ import (
 )
 
 type Querier interface {
-	ApplyOne(ctx context.Context, arg ApplyOneParams) error
+	Apply(ctx context.Context, arg ApplyParams) error
 	DecReserve(ctx context.Context, arg DecReserveParams) error
 	GetOrder(ctx context.Context, id int64) ([]GetOrderRow, error)
 	GetStock(ctx context.Context, skuID int64) (Stock, error)
-	GetStockForUpdate(ctx context.Context, skuID int64) (Stock, error)
 	InsertOrder(ctx context.Context, arg InsertOrderParams) (Order, error)
 	InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) error
 	TryReserve(ctx context.Context, arg TryReserveParams) (int64, error)

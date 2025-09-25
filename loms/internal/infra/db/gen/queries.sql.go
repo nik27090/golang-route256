@@ -11,45 +11,53 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const applyOne = `-- name: ApplyOne :exec
-UPDATE stocks
-SET reserved_count = reserved_count - $2,
-    total_count    = total_count    - $2
-WHERE sku_id = $1
+const apply = `-- name: Apply :exec
+UPDATE stocks s
+SET reserved_count = s.reserved_count - q.need,
+    total_count    = s.total_count - q.need
+FROM (
+    SELECT unnest($1::bigint[]) AS sku_id,
+           unnest($2::int[])    AS need
+) AS q
+WHERE s.sku_id = q.sku_id
 `
 
-type ApplyOneParams struct {
-	SkuID         int64
-	ReservedCount int32
+type ApplyParams struct {
+	SkuID []int64
+	Needs []int32
 }
 
-func (q *Queries) ApplyOne(ctx context.Context, arg ApplyOneParams) error {
-	_, err := q.db.Exec(ctx, applyOne, arg.SkuID, arg.ReservedCount)
+func (q *Queries) Apply(ctx context.Context, arg ApplyParams) error {
+	_, err := q.db.Exec(ctx, apply, arg.SkuID, arg.Needs)
 	return err
 }
 
 const decReserve = `-- name: DecReserve :exec
-UPDATE stocks
-SET reserved_count = reserved_count - $2
-WHERE sku_id = $1
+UPDATE stocks s
+SET reserved_count = s.reserved_count - q.need FROM (
+    SELECT unnest($1::bigint[]) AS sku_id,
+           unnest($2::int[])    AS need
+) AS q
+WHERE s.sku_id = q.sku_id
 `
 
 type DecReserveParams struct {
-	SkuID         int64
-	ReservedCount int32
+	SkuID []int64
+	Needs []int32
 }
 
 func (q *Queries) DecReserve(ctx context.Context, arg DecReserveParams) error {
-	_, err := q.db.Exec(ctx, decReserve, arg.SkuID, arg.ReservedCount)
+	_, err := q.db.Exec(ctx, decReserve, arg.SkuID, arg.Needs)
 	return err
 }
 
 const getOrder = `-- name: GetOrder :many
-SELECT o.id, o.user_id, o.status, oi.sku_id, oi.count
+SELECT o.id, o.user_id, o.status::text as status, oi.sku_id, oi.count
 FROM orders o
          LEFT JOIN order_items oi ON oi.order_id = o.id
 WHERE o.id = $1
 ORDER BY oi.sku_id
+FOR UPDATE OF o
 `
 
 type GetOrderRow struct {
@@ -99,29 +107,14 @@ func (q *Queries) GetStock(ctx context.Context, skuID int64) (Stock, error) {
 	return i, err
 }
 
-const getStockForUpdate = `-- name: GetStockForUpdate :one
-SELECT sku_id, total_count, reserved_count
-FROM stocks
-WHERE sku_id = $1
-    FOR UPDATE
-`
-
-func (q *Queries) GetStockForUpdate(ctx context.Context, skuID int64) (Stock, error) {
-	row := q.db.QueryRow(ctx, getStockForUpdate, skuID)
-	var i Stock
-	err := row.Scan(&i.SkuID, &i.TotalCount, &i.ReservedCount)
-	return i, err
-}
-
 const insertOrder = `-- name: InsertOrder :one
 INSERT INTO orders (user_id, status)
-VALUES ($1, $2)
-    RETURNING id, user_id, status, created_at
+VALUES ($1, $2::order_status) RETURNING id, user_id, status, created_at
 `
 
 type InsertOrderParams struct {
 	UserID int64
-	Status string
+	Status OrderStatus
 }
 
 func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order, error) {
@@ -174,19 +167,23 @@ func (q *Queries) TryReserve(ctx context.Context, arg TryReserveParams) (int64, 
 
 const updateOrderStatusCAS = `-- name: UpdateOrderStatusCAS :one
 UPDATE orders
-SET status = $3
-WHERE id = $1 AND status = $2
-    RETURNING id, user_id, status, created_at
+SET status = $1::order_status -- @old_status
+WHERE id = $2
+  AND status = $3::order_status
+    RETURNING id
+    , user_id
+    , status
+    , created_at
 `
 
 type UpdateOrderStatusCASParams struct {
-	ID       int64
-	Status   string
-	Status_2 string
+	NewStatus OrderStatus
+	ID        int64
+	OldStatus OrderStatus
 }
 
 func (q *Queries) UpdateOrderStatusCAS(ctx context.Context, arg UpdateOrderStatusCASParams) (Order, error) {
-	row := q.db.QueryRow(ctx, updateOrderStatusCAS, arg.ID, arg.Status, arg.Status_2)
+	row := q.db.QueryRow(ctx, updateOrderStatusCAS, arg.NewStatus, arg.ID, arg.OldStatus)
 	var i Order
 	err := row.Scan(
 		&i.ID,
@@ -199,7 +196,8 @@ func (q *Queries) UpdateOrderStatusCAS(ctx context.Context, arg UpdateOrderStatu
 
 const updateStock = `-- name: UpdateStock :exec
 UPDATE stocks
-SET total_count = $2, reserved_count = $3
+SET total_count    = $2,
+    reserved_count = $3
 WHERE sku_id = $1
 `
 

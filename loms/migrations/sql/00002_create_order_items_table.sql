@@ -2,7 +2,7 @@
 CREATE TABLE order_items
 (
     id       BIGSERIAL PRIMARY KEY,
-    order_id BIGINT  NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    order_id BIGINT  NOT NULL,
     sku_id   BIGINT  NOT NULL,
     count    INTEGER NOT NULL CHECK (count > 0)
 );

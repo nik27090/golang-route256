@@ -27,7 +27,7 @@ install-goose:
 
 .PHONY:run-migrations
 run-migrations:
-	@echo "skip"
+	goose -dir ${CURDIR}/loms/migrations/sql postgres "postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable" up
 
 .PHONY:db-migrate-up
 db-migrate-up:

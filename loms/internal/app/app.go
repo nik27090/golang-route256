@@ -14,7 +14,6 @@ import (
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
-	"route256/loms/migrations"
 	"route256/loms/pkg/api/loms/v1"
 	"strings"
 	"time"
@@ -88,15 +87,11 @@ func NewApp(configPath string) (*App, error) {
 			cfg.DBMaster.User, cfg.DBMaster.Password, cfg.DBMaster.Host, cfg.DBMaster.Port, cfg.DBMaster.DBName,
 		)
 
-		if er := migrations.Up(context.Background(), masterDSN); er != nil {
-			return nil, errors.Wrap(er, "apply goose migrations")
-		}
-
 		masterPool, er := postgres.NewPool(context.Background(), masterDSN)
 		if er != nil {
 			return nil, errors.Wrap(er, "pg master pool")
 		}
-		app.closeFuncs = append(app.closeFuncs, func() { masterPool.Close() })
+		app.closeFuncs = append(app.closeFuncs, masterPool.Close)
 
 		replicaPool := masterPool
 		if cfg.DBReplica.Host != "" {
@@ -105,12 +100,10 @@ func NewApp(configPath string) (*App, error) {
 			)
 			if rp, e := postgres.NewPool(context.Background(), replicaDSN); e == nil {
 				replicaPool = rp
-				app.closeFuncs = append(app.closeFuncs, func() { rp.Close() })
+				app.closeFuncs = append(app.closeFuncs, rp.Close)
 			} else {
 				slog.Warn("fallback to master for reads; cannot open replica", "err", err)
-				return nil, errors.Wrap(e, "open replica pool")
 			}
-			app.closeFuncs = append(app.closeFuncs, func() { replicaPool.Close() })
 		}
 
 		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
