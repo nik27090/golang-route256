@@ -19,6 +19,12 @@ type ProductServiceMock struct {
 	t          minimock.Tester
 	finishOnce sync.Once
 
+	funcGetManyProductsBySkus          func(ctx context.Context, skus []uint64) (pa1 []model.Product, err error)
+	inspectFuncGetManyProductsBySkus   func(ctx context.Context, skus []uint64)
+	afterGetManyProductsBySkusCounter  uint64
+	beforeGetManyProductsBySkusCounter uint64
+	GetManyProductsBySkusMock          mProductServiceMockGetManyProductsBySkus
+
 	funcGetOneProductBySku          func(ctx context.Context, sku uint64) (pp1 *model.Product, err error)
 	inspectFuncGetOneProductBySku   func(ctx context.Context, sku uint64)
 	afterGetOneProductBySkuCounter  uint64
@@ -40,6 +46,9 @@ func NewProductServiceMock(t minimock.Tester) *ProductServiceMock {
 		controller.RegisterMocker(m)
 	}
 
+	m.GetManyProductsBySkusMock = mProductServiceMockGetManyProductsBySkus{mock: m}
+	m.GetManyProductsBySkusMock.callArgs = []*ProductServiceMockGetManyProductsBySkusParams{}
+
 	m.GetOneProductBySkuMock = mProductServiceMockGetOneProductBySku{mock: m}
 	m.GetOneProductBySkuMock.callArgs = []*ProductServiceMockGetOneProductBySkuParams{}
 
@@ -49,6 +58,311 @@ func NewProductServiceMock(t minimock.Tester) *ProductServiceMock {
 	t.Cleanup(m.MinimockFinish)
 
 	return m
+}
+
+type mProductServiceMockGetManyProductsBySkus struct {
+	mock               *ProductServiceMock
+	defaultExpectation *ProductServiceMockGetManyProductsBySkusExpectation
+	expectations       []*ProductServiceMockGetManyProductsBySkusExpectation
+
+	callArgs []*ProductServiceMockGetManyProductsBySkusParams
+	mutex    sync.RWMutex
+
+	expectedInvocations uint64
+}
+
+// ProductServiceMockGetManyProductsBySkusExpectation specifies expectation struct of the ProductService.GetManyProductsBySkus
+type ProductServiceMockGetManyProductsBySkusExpectation struct {
+	mock      *ProductServiceMock
+	params    *ProductServiceMockGetManyProductsBySkusParams
+	paramPtrs *ProductServiceMockGetManyProductsBySkusParamPtrs
+	results   *ProductServiceMockGetManyProductsBySkusResults
+	Counter   uint64
+}
+
+// ProductServiceMockGetManyProductsBySkusParams contains parameters of the ProductService.GetManyProductsBySkus
+type ProductServiceMockGetManyProductsBySkusParams struct {
+	ctx  context.Context
+	skus []uint64
+}
+
+// ProductServiceMockGetManyProductsBySkusParamPtrs contains pointers to parameters of the ProductService.GetManyProductsBySkus
+type ProductServiceMockGetManyProductsBySkusParamPtrs struct {
+	ctx  *context.Context
+	skus *[]uint64
+}
+
+// ProductServiceMockGetManyProductsBySkusResults contains results of the ProductService.GetManyProductsBySkus
+type ProductServiceMockGetManyProductsBySkusResults struct {
+	pa1 []model.Product
+	err error
+}
+
+// Expect sets up expected params for ProductService.GetManyProductsBySkus
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Expect(ctx context.Context, skus []uint64) *mProductServiceMockGetManyProductsBySkus {
+	if mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Set")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation == nil {
+		mmGetManyProductsBySkus.defaultExpectation = &ProductServiceMockGetManyProductsBySkusExpectation{}
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation.paramPtrs != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by ExpectParams functions")
+	}
+
+	mmGetManyProductsBySkus.defaultExpectation.params = &ProductServiceMockGetManyProductsBySkusParams{ctx, skus}
+	for _, e := range mmGetManyProductsBySkus.expectations {
+		if minimock.Equal(e.params, mmGetManyProductsBySkus.defaultExpectation.params) {
+			mmGetManyProductsBySkus.mock.t.Fatalf("Expectation set by When has same params: %#v", *mmGetManyProductsBySkus.defaultExpectation.params)
+		}
+	}
+
+	return mmGetManyProductsBySkus
+}
+
+// ExpectCtxParam1 sets up expected param ctx for ProductService.GetManyProductsBySkus
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) ExpectCtxParam1(ctx context.Context) *mProductServiceMockGetManyProductsBySkus {
+	if mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Set")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation == nil {
+		mmGetManyProductsBySkus.defaultExpectation = &ProductServiceMockGetManyProductsBySkusExpectation{}
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation.params != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Expect")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation.paramPtrs == nil {
+		mmGetManyProductsBySkus.defaultExpectation.paramPtrs = &ProductServiceMockGetManyProductsBySkusParamPtrs{}
+	}
+	mmGetManyProductsBySkus.defaultExpectation.paramPtrs.ctx = &ctx
+
+	return mmGetManyProductsBySkus
+}
+
+// ExpectSkusParam2 sets up expected param skus for ProductService.GetManyProductsBySkus
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) ExpectSkusParam2(skus []uint64) *mProductServiceMockGetManyProductsBySkus {
+	if mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Set")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation == nil {
+		mmGetManyProductsBySkus.defaultExpectation = &ProductServiceMockGetManyProductsBySkusExpectation{}
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation.params != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Expect")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation.paramPtrs == nil {
+		mmGetManyProductsBySkus.defaultExpectation.paramPtrs = &ProductServiceMockGetManyProductsBySkusParamPtrs{}
+	}
+	mmGetManyProductsBySkus.defaultExpectation.paramPtrs.skus = &skus
+
+	return mmGetManyProductsBySkus
+}
+
+// Inspect accepts an inspector function that has same arguments as the ProductService.GetManyProductsBySkus
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Inspect(f func(ctx context.Context, skus []uint64)) *mProductServiceMockGetManyProductsBySkus {
+	if mmGetManyProductsBySkus.mock.inspectFuncGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("Inspect function is already set for ProductServiceMock.GetManyProductsBySkus")
+	}
+
+	mmGetManyProductsBySkus.mock.inspectFuncGetManyProductsBySkus = f
+
+	return mmGetManyProductsBySkus
+}
+
+// Return sets up results that will be returned by ProductService.GetManyProductsBySkus
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Return(pa1 []model.Product, err error) *ProductServiceMock {
+	if mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Set")
+	}
+
+	if mmGetManyProductsBySkus.defaultExpectation == nil {
+		mmGetManyProductsBySkus.defaultExpectation = &ProductServiceMockGetManyProductsBySkusExpectation{mock: mmGetManyProductsBySkus.mock}
+	}
+	mmGetManyProductsBySkus.defaultExpectation.results = &ProductServiceMockGetManyProductsBySkusResults{pa1, err}
+	return mmGetManyProductsBySkus.mock
+}
+
+// Set uses given function f to mock the ProductService.GetManyProductsBySkus method
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Set(f func(ctx context.Context, skus []uint64) (pa1 []model.Product, err error)) *ProductServiceMock {
+	if mmGetManyProductsBySkus.defaultExpectation != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("Default expectation is already set for the ProductService.GetManyProductsBySkus method")
+	}
+
+	if len(mmGetManyProductsBySkus.expectations) > 0 {
+		mmGetManyProductsBySkus.mock.t.Fatalf("Some expectations are already set for the ProductService.GetManyProductsBySkus method")
+	}
+
+	mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus = f
+	return mmGetManyProductsBySkus.mock
+}
+
+// When sets expectation for the ProductService.GetManyProductsBySkus which will trigger the result defined by the following
+// Then helper
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) When(ctx context.Context, skus []uint64) *ProductServiceMockGetManyProductsBySkusExpectation {
+	if mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.mock.t.Fatalf("ProductServiceMock.GetManyProductsBySkus mock is already set by Set")
+	}
+
+	expectation := &ProductServiceMockGetManyProductsBySkusExpectation{
+		mock:   mmGetManyProductsBySkus.mock,
+		params: &ProductServiceMockGetManyProductsBySkusParams{ctx, skus},
+	}
+	mmGetManyProductsBySkus.expectations = append(mmGetManyProductsBySkus.expectations, expectation)
+	return expectation
+}
+
+// Then sets up ProductService.GetManyProductsBySkus return parameters for the expectation previously defined by the When method
+func (e *ProductServiceMockGetManyProductsBySkusExpectation) Then(pa1 []model.Product, err error) *ProductServiceMock {
+	e.results = &ProductServiceMockGetManyProductsBySkusResults{pa1, err}
+	return e.mock
+}
+
+// Times sets number of times ProductService.GetManyProductsBySkus should be invoked
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Times(n uint64) *mProductServiceMockGetManyProductsBySkus {
+	if n == 0 {
+		mmGetManyProductsBySkus.mock.t.Fatalf("Times of ProductServiceMock.GetManyProductsBySkus mock can not be zero")
+	}
+	mm_atomic.StoreUint64(&mmGetManyProductsBySkus.expectedInvocations, n)
+	return mmGetManyProductsBySkus
+}
+
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) invocationsDone() bool {
+	if len(mmGetManyProductsBySkus.expectations) == 0 && mmGetManyProductsBySkus.defaultExpectation == nil && mmGetManyProductsBySkus.mock.funcGetManyProductsBySkus == nil {
+		return true
+	}
+
+	totalInvocations := mm_atomic.LoadUint64(&mmGetManyProductsBySkus.mock.afterGetManyProductsBySkusCounter)
+	expectedInvocations := mm_atomic.LoadUint64(&mmGetManyProductsBySkus.expectedInvocations)
+
+	return totalInvocations > 0 && (expectedInvocations == 0 || expectedInvocations == totalInvocations)
+}
+
+// GetManyProductsBySkus implements service.ProductService
+func (mmGetManyProductsBySkus *ProductServiceMock) GetManyProductsBySkus(ctx context.Context, skus []uint64) (pa1 []model.Product, err error) {
+	mm_atomic.AddUint64(&mmGetManyProductsBySkus.beforeGetManyProductsBySkusCounter, 1)
+	defer mm_atomic.AddUint64(&mmGetManyProductsBySkus.afterGetManyProductsBySkusCounter, 1)
+
+	if mmGetManyProductsBySkus.inspectFuncGetManyProductsBySkus != nil {
+		mmGetManyProductsBySkus.inspectFuncGetManyProductsBySkus(ctx, skus)
+	}
+
+	mm_params := ProductServiceMockGetManyProductsBySkusParams{ctx, skus}
+
+	// Record call args
+	mmGetManyProductsBySkus.GetManyProductsBySkusMock.mutex.Lock()
+	mmGetManyProductsBySkus.GetManyProductsBySkusMock.callArgs = append(mmGetManyProductsBySkus.GetManyProductsBySkusMock.callArgs, &mm_params)
+	mmGetManyProductsBySkus.GetManyProductsBySkusMock.mutex.Unlock()
+
+	for _, e := range mmGetManyProductsBySkus.GetManyProductsBySkusMock.expectations {
+		if minimock.Equal(*e.params, mm_params) {
+			mm_atomic.AddUint64(&e.Counter, 1)
+			return e.results.pa1, e.results.err
+		}
+	}
+
+	if mmGetManyProductsBySkus.GetManyProductsBySkusMock.defaultExpectation != nil {
+		mm_atomic.AddUint64(&mmGetManyProductsBySkus.GetManyProductsBySkusMock.defaultExpectation.Counter, 1)
+		mm_want := mmGetManyProductsBySkus.GetManyProductsBySkusMock.defaultExpectation.params
+		mm_want_ptrs := mmGetManyProductsBySkus.GetManyProductsBySkusMock.defaultExpectation.paramPtrs
+
+		mm_got := ProductServiceMockGetManyProductsBySkusParams{ctx, skus}
+
+		if mm_want_ptrs != nil {
+
+			if mm_want_ptrs.ctx != nil && !minimock.Equal(*mm_want_ptrs.ctx, mm_got.ctx) {
+				mmGetManyProductsBySkus.t.Errorf("ProductServiceMock.GetManyProductsBySkus got unexpected parameter ctx, want: %#v, got: %#v%s\n", *mm_want_ptrs.ctx, mm_got.ctx, minimock.Diff(*mm_want_ptrs.ctx, mm_got.ctx))
+			}
+
+			if mm_want_ptrs.skus != nil && !minimock.Equal(*mm_want_ptrs.skus, mm_got.skus) {
+				mmGetManyProductsBySkus.t.Errorf("ProductServiceMock.GetManyProductsBySkus got unexpected parameter skus, want: %#v, got: %#v%s\n", *mm_want_ptrs.skus, mm_got.skus, minimock.Diff(*mm_want_ptrs.skus, mm_got.skus))
+			}
+
+		} else if mm_want != nil && !minimock.Equal(*mm_want, mm_got) {
+			mmGetManyProductsBySkus.t.Errorf("ProductServiceMock.GetManyProductsBySkus got unexpected parameters, want: %#v, got: %#v%s\n", *mm_want, mm_got, minimock.Diff(*mm_want, mm_got))
+		}
+
+		mm_results := mmGetManyProductsBySkus.GetManyProductsBySkusMock.defaultExpectation.results
+		if mm_results == nil {
+			mmGetManyProductsBySkus.t.Fatal("No results are set for the ProductServiceMock.GetManyProductsBySkus")
+		}
+		return (*mm_results).pa1, (*mm_results).err
+	}
+	if mmGetManyProductsBySkus.funcGetManyProductsBySkus != nil {
+		return mmGetManyProductsBySkus.funcGetManyProductsBySkus(ctx, skus)
+	}
+	mmGetManyProductsBySkus.t.Fatalf("Unexpected call to ProductServiceMock.GetManyProductsBySkus. %v %v", ctx, skus)
+	return
+}
+
+// GetManyProductsBySkusAfterCounter returns a count of finished ProductServiceMock.GetManyProductsBySkus invocations
+func (mmGetManyProductsBySkus *ProductServiceMock) GetManyProductsBySkusAfterCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmGetManyProductsBySkus.afterGetManyProductsBySkusCounter)
+}
+
+// GetManyProductsBySkusBeforeCounter returns a count of ProductServiceMock.GetManyProductsBySkus invocations
+func (mmGetManyProductsBySkus *ProductServiceMock) GetManyProductsBySkusBeforeCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmGetManyProductsBySkus.beforeGetManyProductsBySkusCounter)
+}
+
+// Calls returns a list of arguments used in each call to ProductServiceMock.GetManyProductsBySkus.
+// The list is in the same order as the calls were made (i.e. recent calls have a higher index)
+func (mmGetManyProductsBySkus *mProductServiceMockGetManyProductsBySkus) Calls() []*ProductServiceMockGetManyProductsBySkusParams {
+	mmGetManyProductsBySkus.mutex.RLock()
+
+	argCopy := make([]*ProductServiceMockGetManyProductsBySkusParams, len(mmGetManyProductsBySkus.callArgs))
+	copy(argCopy, mmGetManyProductsBySkus.callArgs)
+
+	mmGetManyProductsBySkus.mutex.RUnlock()
+
+	return argCopy
+}
+
+// MinimockGetManyProductsBySkusDone returns true if the count of the GetManyProductsBySkus invocations corresponds
+// the number of defined expectations
+func (m *ProductServiceMock) MinimockGetManyProductsBySkusDone() bool {
+	for _, e := range m.GetManyProductsBySkusMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			return false
+		}
+	}
+
+	return m.GetManyProductsBySkusMock.invocationsDone()
+}
+
+// MinimockGetManyProductsBySkusInspect logs each unmet expectation
+func (m *ProductServiceMock) MinimockGetManyProductsBySkusInspect() {
+	for _, e := range m.GetManyProductsBySkusMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			m.t.Errorf("Expected call to ProductServiceMock.GetManyProductsBySkus with params: %#v", *e.params)
+		}
+	}
+
+	afterGetManyProductsBySkusCounter := mm_atomic.LoadUint64(&m.afterGetManyProductsBySkusCounter)
+	// if default expectation was set then invocations count should be greater than zero
+	if m.GetManyProductsBySkusMock.defaultExpectation != nil && afterGetManyProductsBySkusCounter < 1 {
+		if m.GetManyProductsBySkusMock.defaultExpectation.params == nil {
+			m.t.Error("Expected call to ProductServiceMock.GetManyProductsBySkus")
+		} else {
+			m.t.Errorf("Expected call to ProductServiceMock.GetManyProductsBySkus with params: %#v", *m.GetManyProductsBySkusMock.defaultExpectation.params)
+		}
+	}
+	// if func was set then invocations count should be greater than zero
+	if m.funcGetManyProductsBySkus != nil && afterGetManyProductsBySkusCounter < 1 {
+		m.t.Error("Expected call to ProductServiceMock.GetManyProductsBySkus")
+	}
+
+	if !m.GetManyProductsBySkusMock.invocationsDone() && afterGetManyProductsBySkusCounter > 0 {
+		m.t.Errorf("Expected %d calls to ProductServiceMock.GetManyProductsBySkus but found %d calls",
+			mm_atomic.LoadUint64(&m.GetManyProductsBySkusMock.expectedInvocations), afterGetManyProductsBySkusCounter)
+	}
 }
 
 type mProductServiceMockGetOneProductBySku struct {
@@ -693,6 +1007,8 @@ func (m *ProductServiceMock) MinimockGetProductsInspect() {
 func (m *ProductServiceMock) MinimockFinish() {
 	m.finishOnce.Do(func() {
 		if !m.minimockDone() {
+			m.MinimockGetManyProductsBySkusInspect()
+
 			m.MinimockGetOneProductBySkuInspect()
 
 			m.MinimockGetProductsInspect()
@@ -720,6 +1036,7 @@ func (m *ProductServiceMock) MinimockWait(timeout mm_time.Duration) {
 func (m *ProductServiceMock) minimockDone() bool {
 	done := true
 	return done &&
+		m.MinimockGetManyProductsBySkusDone() &&
 		m.MinimockGetOneProductBySkuDone() &&
 		m.MinimockGetProductsDone()
 }

@@ -102,8 +102,7 @@ func TestCartService_GetCart(t *testing.T) {
 					{UserID: 42, SkuID: 2, Count: 1},
 					{UserID: 42, SkuID: 1, Count: 3},
 				}, nil)
-				td.productService.GetOneProductBySkuMock.When(minimock.AnyContext, 1).Then(&model.Product{Sku: 1, Name: "A", Price: 10}, nil)
-				td.productService.GetOneProductBySkuMock.When(minimock.AnyContext, 2).Then(&model.Product{Sku: 2, Name: "B", Price: 20}, nil)
+				td.productService.GetManyProductsBySkusMock.When(minimock.AnyContext, []uint64{2, 1}).Then([]model.Product{{Sku: 1, Name: "A", Price: 10}, {Sku: 2, Name: "B", Price: 20}}, nil)
 			},
 			check: func(t *testing.T, resp *dto.CartResponse, err error) {
 				require.NoError(t, err)
@@ -131,7 +130,7 @@ func TestCartService_GetCart(t *testing.T) {
 			userID: 42,
 			prepare: func(td testDeps) {
 				td.repository.GetItemsByUserIDMock.Return([]model.Item{{UserID: 42, SkuID: 1001, Count: uint64(math.MaxUint32) + 1}}, nil)
-				td.productService.GetOneProductBySkuMock.Return(&model.Product{Sku: 1001, Name: "A", Price: 10}, nil)
+				td.productService.GetManyProductsBySkusMock.Return([]model.Product{{Sku: 1001, Name: "A", Price: 10}}, nil)
 			},
 			check: func(t *testing.T, resp *dto.CartResponse, err error) {
 				require.Error(t, err)

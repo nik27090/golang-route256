@@ -61,7 +61,9 @@ func (app *App) bootstrapHandlers() http.Handler {
 		Host:    app.config.ProductService.Host,
 		Port:    app.config.ProductService.Port,
 		Token:   app.config.ProductService.Token,
-		Timeout: 5 * time.Second,
+		Limit:   app.config.ProductService.Limit,
+		Burst:   app.config.ProductService.Burst,
+		Timeout: 60 * time.Second,
 	})
 	if err != nil {
 		panic(err)
