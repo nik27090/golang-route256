@@ -2,12 +2,35 @@ package postgres
 
 import (
 	"context"
-	"strings"
+	"math/rand"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type Role int
+
+const (
+	RoleWrite Role = iota
+	RoleRead
+)
+
+type roleKey struct{}
+
+func WithRead(ctx context.Context) context.Context {
+	return context.WithValue(ctx, roleKey{}, RoleRead)
+}
+func WithWrite(ctx context.Context) context.Context {
+	return context.WithValue(ctx, roleKey{}, RoleWrite)
+}
+
+func roleFromCtx(ctx context.Context) Role {
+	if v, ok := ctx.Value(roleKey{}).(Role); ok {
+		return v
+	}
+	return RoleWrite
+}
 
 type CtxDB struct {
 	Master  *pgxpool.Pool
@@ -20,27 +43,34 @@ type dbtx interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func isSelect(sql string) bool {
-	s := strings.TrimSpace(sql)
-	return len(s) >= 6 && strings.EqualFold(s[:6], "SELECT")
+func (c *CtxDB) shouldGoMaster() bool {
+	return rand.Intn(10) == 0 // #nosec G404
 }
 
-func (c *CtxDB) pick(ctx context.Context, sql string) dbtx {
+func (c *CtxDB) pick(ctx context.Context) dbtx {
 	if tx, ok := TxFromCtx(ctx); ok {
 		return tx
 	}
-	if isSelect(sql) {
-		return c.Replica
+	switch roleFromCtx(ctx) {
+	case RoleRead:
+		if c.Replica != nil {
+			if c.shouldGoMaster() {
+				return c.Master
+			}
+			return c.Replica
+		}
+		return c.Master
+	default:
+		return c.Master
 	}
-	return c.Master
 }
 
 func (c *CtxDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	return c.pick(ctx, sql).Exec(ctx, sql, args...)
+	return c.pick(ctx).Exec(ctx, sql, args...)
 }
 func (c *CtxDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
-	return c.pick(ctx, sql).Query(ctx, sql, args...)
+	return c.pick(ctx).Query(ctx, sql, args...)
 }
 func (c *CtxDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	return c.pick(ctx, sql).QueryRow(ctx, sql, args...)
+	return c.pick(ctx).QueryRow(ctx, sql, args...)
 }

@@ -2,12 +2,18 @@ package loms_service
 
 import (
 	"context"
+	"errors"
 	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/repository"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 //go:generate minimock -i OrderRepository -o ./minimock/order_repository_mock.go -n OrderRepositoryMock -p loms_service_test
 type OrderRepository interface {
 	Get(ctx context.Context, id int64) (dao.Order, error)
+	GetForUpdate(ctx context.Context, id int64) (dao.Order, error)
 	Insert(ctx context.Context, order dao.Order) (dao.Order, error)
 	UpdateStatusByID(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (dao.Order, error)
 }
@@ -42,48 +48,43 @@ func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepos
 }
 
 func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error) {
-	var insertedOrder dao.Order
-
+	var newID int64
+	var reserveErr error
 	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
-		order, err := l.orderRepository.Insert(ctx, dao.Order{
+		insertedOrder, err := l.orderRepository.Insert(ctx, dao.Order{
 			UserID: userID, Status: dao.OrderStatusNew, Items: items,
 		})
 		if err != nil {
-			return err
+			return status.Error(codes.Internal, "internal error")
 		}
-		insertedOrder = order
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
 
-	reserveError := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		if e := l.stockRepository.Reserve(ctx, items); e != nil {
+			if errors.Is(e, repository.ErrStockLimitIsNotEnough) {
+				reserveErr = e
+				_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
+				if err != nil {
+					return err
+				}
+				return nil
+			}
 			return e
 		}
-		return nil
-	})
 
-	err = l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
-		if reserveError != nil {
-			_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
-			if err != nil {
-				return err
-			}
-			return reserveError
-		}
-		_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
+		ord, err := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusAwaitingPayment)
 		if err != nil {
-			return err
+			return status.Error(codes.Internal, "internal error")
 		}
+
+		newID = ord.ID
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
-
-	return insertedOrder.ID, nil
+	if reserveErr != nil {
+		return 0, reserveErr
+	}
+	return newID, nil
 }
 
 func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error) {
@@ -97,7 +98,7 @@ func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order
 
 func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
 	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
-		order, err := l.orderRepository.Get(ctx, orderID)
+		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
 			return err
 		}
@@ -118,7 +119,7 @@ func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
 
 func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
 	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
-		order, err := l.orderRepository.Get(ctx, orderID)
+		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
 			return err
 		}

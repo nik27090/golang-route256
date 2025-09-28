@@ -25,6 +25,7 @@ func NewPostgresStocksRepository(master, replica *pgxpool.Pool) *PostgresStocksR
 }
 
 func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
+	ctx = postgres.WithRead(ctx)
 	s, err := r.q.GetStock(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -48,19 +49,35 @@ func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) err
 }
 
 func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
+	skus := make([]int64, 0, len(items))
+	needs := make([]int32, 0, len(items))
+	needBySKU := make(map[int64]int32, len(items))
 	for _, it := range items {
-		affected, er := r.q.TryReserve(ctx, dbgen.TryReserveParams{
-			SkuID:         it.SkuID,
-			ReservedCount: int32(it.Count), // #nosec G115
-		})
-		if er != nil {
-			return er
-		}
-		if affected == 0 {
+		skus = append(skus, it.SkuID)
+		n := int32(it.Count) // #nosec G115
+		needs = append(needs, n)
+		needBySKU[it.SkuID] += n
+	}
+
+	rows, err := r.q.GetStocksForUpdate(ctx, skus)
+	if err != nil {
+		return err
+	}
+	if len(rows) != len(needBySKU) {
+		return repository.ErrNotFound
+	}
+	for _, st := range rows {
+		need := needBySKU[st.SkuID]
+		available := st.TotalCount - st.ReservedCount
+		if available < need {
 			return repository.ErrStockLimitIsNotEnough
 		}
 	}
-	return nil
+
+	return r.q.IncReserve(ctx, dbgen.IncReserveParams{
+		SkuIds: skus,
+		Needs:  needs,
+	})
 }
 
 func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) error {

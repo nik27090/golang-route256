@@ -27,7 +27,36 @@ func NewPostgresOrderRepository(master, replica *pgxpool.Pool) *PostgresOrderRep
 }
 
 func (r *PostgresOrderRepository) Get(ctx context.Context, id int64) (dao.Order, error) {
+	ctx = postgres.WithRead(ctx)
 	rows, err := r.q.GetOrder(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return dao.Order{}, repository.ErrNotFound
+		}
+		return dao.Order{}, err
+	}
+	if len(rows) == 0 {
+		return dao.Order{}, repository.ErrNotFound
+	}
+
+	order := dao.Order{
+		ID:     rows[0].ID,
+		UserID: rows[0].UserID,
+		Status: dao.OrderStatus(rows[0].Status),
+	}
+	for _, row := range rows {
+		if row.SkuID.Valid {
+			order.Items = append(order.Items, dao.Item{
+				SkuID: row.SkuID.Int64,
+				Count: uint32(row.Count.Int32),
+			})
+		}
+	}
+	return order, nil
+}
+
+func (r *PostgresOrderRepository) GetForUpdate(ctx context.Context, id int64) (dao.Order, error) {
+	rows, err := r.q.GetOrderForUpdate(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return dao.Order{}, repository.ErrNotFound

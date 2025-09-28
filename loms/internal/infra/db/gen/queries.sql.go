@@ -14,8 +14,7 @@ import (
 const apply = `-- name: Apply :exec
 UPDATE stocks s
 SET reserved_count = s.reserved_count - q.need,
-    total_count    = s.total_count - q.need
-FROM (
+    total_count    = s.total_count - q.need FROM (
     SELECT unnest($1::bigint[]) AS sku_id,
            unnest($2::int[])    AS need
 ) AS q
@@ -52,12 +51,14 @@ func (q *Queries) DecReserve(ctx context.Context, arg DecReserveParams) error {
 }
 
 const getOrder = `-- name: GetOrder :many
-SELECT o.id, o.user_id, o.status::text as status, oi.sku_id, oi.count
+SELECT o.id,
+       o.user_id,
+       o.status::text AS status, oi.sku_id,
+       oi.count
 FROM orders o
          LEFT JOIN order_items oi ON oi.order_id = o.id
 WHERE o.id = $1
 ORDER BY oi.sku_id
-FOR UPDATE OF o
 `
 
 type GetOrderRow struct {
@@ -94,6 +95,49 @@ func (q *Queries) GetOrder(ctx context.Context, id int64) ([]GetOrderRow, error)
 	return items, nil
 }
 
+const getOrderForUpdate = `-- name: GetOrderForUpdate :many
+SELECT o.id, o.user_id, o.status::text as status, oi.sku_id, oi.count
+FROM orders o
+         LEFT JOIN order_items oi ON oi.order_id = o.id
+WHERE o.id = $1
+ORDER BY oi.sku_id
+    FOR UPDATE OF o
+`
+
+type GetOrderForUpdateRow struct {
+	ID     int64
+	UserID int64
+	Status string
+	SkuID  pgtype.Int8
+	Count  pgtype.Int4
+}
+
+func (q *Queries) GetOrderForUpdate(ctx context.Context, id int64) ([]GetOrderForUpdateRow, error) {
+	rows, err := q.db.Query(ctx, getOrderForUpdate, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetOrderForUpdateRow
+	for rows.Next() {
+		var i GetOrderForUpdateRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Status,
+			&i.SkuID,
+			&i.Count,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getStock = `-- name: GetStock :one
 SELECT sku_id, total_count, reserved_count
 FROM stocks
@@ -105,6 +149,53 @@ func (q *Queries) GetStock(ctx context.Context, skuID int64) (Stock, error) {
 	var i Stock
 	err := row.Scan(&i.SkuID, &i.TotalCount, &i.ReservedCount)
 	return i, err
+}
+
+const getStocksForUpdate = `-- name: GetStocksForUpdate :many
+SELECT sku_id, total_count, reserved_count
+FROM stocks
+WHERE sku_id = ANY($1::bigint[])
+    FOR UPDATE
+`
+
+func (q *Queries) GetStocksForUpdate(ctx context.Context, dollar_1 []int64) ([]Stock, error) {
+	rows, err := q.db.Query(ctx, getStocksForUpdate, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Stock
+	for rows.Next() {
+		var i Stock
+		if err := rows.Scan(&i.SkuID, &i.TotalCount, &i.ReservedCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const incReserve = `-- name: IncReserve :exec
+UPDATE stocks s
+SET reserved_count = s.reserved_count + i.need
+    FROM (
+  SELECT unnest($1::bigint[]) AS sku_id,
+         unnest($2::int[])      AS need
+) AS i
+WHERE s.sku_id = i.sku_id
+`
+
+type IncReserveParams struct {
+	SkuIds []int64
+	Needs  []int32
+}
+
+func (q *Queries) IncReserve(ctx context.Context, arg IncReserveParams) error {
+	_, err := q.db.Exec(ctx, incReserve, arg.SkuIds, arg.Needs)
+	return err
 }
 
 const insertOrder = `-- name: InsertOrder :one

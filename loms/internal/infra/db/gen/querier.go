@@ -12,7 +12,10 @@ type Querier interface {
 	Apply(ctx context.Context, arg ApplyParams) error
 	DecReserve(ctx context.Context, arg DecReserveParams) error
 	GetOrder(ctx context.Context, id int64) ([]GetOrderRow, error)
+	GetOrderForUpdate(ctx context.Context, id int64) ([]GetOrderForUpdateRow, error)
 	GetStock(ctx context.Context, skuID int64) (Stock, error)
+	GetStocksForUpdate(ctx context.Context, dollar_1 []int64) ([]Stock, error)
+	IncReserve(ctx context.Context, arg IncReserveParams) error
 	InsertOrder(ctx context.Context, arg InsertOrderParams) (Order, error)
 	InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) error
 	TryReserve(ctx context.Context, arg TryReserveParams) (int64, error)

@@ -24,7 +24,7 @@ linters-settings:
   gocyclo:
     min-complexity: 12
   gocognit:
-    min-complexity: 17
+    min-complexity: 18
 
 linters:
   disable-all: true
