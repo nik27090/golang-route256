@@ -1,5 +1,7 @@
 BINDIR=${CURDIR}/bin
 PACKAGE=route256/loms
+MIGRATIONS_FOLDER=${CURDIR}/migrations/sql
+LOCAL_DB_DSN=postgresql://loms-user:loms-password@localhost:5432/loms_db
 
 bindir:
 	mkdir -p ${BINDIR}
@@ -11,8 +13,29 @@ build: bindir
 run: build
 	CONFIG_FILE=./configs/values_local.yaml $(BINDIR)/loms
 
+.PHONY: sqlc-install
+sqlc-install:
+	GOBIB=$(BINDIR) go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+
+.PHONY: sqlc-gen
+sqlc-gen:
+	sqlc generate
+
+.PHONY:install-goose
+install-goose:
+	GOBIN=$(BINDIR) go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
+
+.PHONY:run-migrations
 run-migrations:
-	echo "run migrations"
+	goose -dir ${CURDIR}/loms/migrations/sql postgres "postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable" up
+
+.PHONY:db-migrate-up
+db-migrate-up:
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
+
+.PHONY:db-migrate-down
+db-migrate-down:
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" down
 
 PKGS_UNDER_TEST := ./internal/app/grpc ./internal/domain/service/loms
 COVERPKG := ./internal/app/grpc,./internal/domain/service/loms
@@ -123,3 +146,10 @@ e2e:
 .PHONY: swagger
 swagger:
 	$(BINDIR)/swagger serve --flavor swagger --port 8090 ./$(OPENAPI_OUT)/loms.swagger.json
+
+
+PKGS_INTEGRATION_TEST := ./internal/infra/db/integration_test
+.PHONY: integration-test
+integration-test:
+	@echo "go test (unit)"
+	go test -tags=integration -race -count=1 $(PKGS_INTEGRATION_TEST)

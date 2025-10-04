@@ -5,6 +5,7 @@ import (
 	"route256/loms/internal/domain/repository"
 	loms_service "route256/loms/internal/domain/service/loms"
 	loms_service_test "route256/loms/internal/domain/service/loms/minimock"
+	postgres "route256/loms/internal/infra/db"
 	"testing"
 
 	"github.com/gojuno/minimock/v3"
@@ -26,9 +27,10 @@ func newSuite(t *testing.T) *suite {
 	t.Helper()
 	mc := minimock.NewController(t)
 
+	tm := postgres.NoopTxManager{}
 	or := loms_service_test.NewOrderRepositoryMock(mc)
 	sr := loms_service_test.NewStocksRepositoryMock(mc)
-	sut := loms_service.NewLomsService(or, sr)
+	sut := loms_service.NewLomsService(or, sr, tm)
 
 	return &suite{
 		t:   t,
@@ -82,10 +84,6 @@ func TestLomsService_CreateOrder(t *testing.T) {
 			Expect(ctx, order.Items).
 			Return(repository.ErrNotFound)
 
-		s.or.UpdateStatusByIDMock.
-			Expect(ctx, order.ID, dao.OrderStatusNew, dao.OrderStatusFailed).
-			Return(dao.Order{ID: order.ID, UserID: order.UserID, Status: dao.OrderStatusFailed}, nil)
-
 		id, err := s.sut.CreateOrder(ctx, order.UserID, order.Items)
 		assert.Error(t, err)
 		assert.Equal(t, repository.ErrNotFound, err)
@@ -127,7 +125,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 		ctx := context.Background()
 		order := dao.Order{ID: 77, UserID: 7, Status: dao.OrderStatusAwaitingPayment, Items: []dao.Item{{SkuID: 1, Count: 999}}}
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
 			Return(order, nil)
 
@@ -148,7 +146,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 		ctx := context.Background()
 		orderID := int64(1)
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
 			Return(dao.Order{}, repository.ErrNotFound)
 
@@ -164,7 +162,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 		ctx := context.Background()
 		orderID := int64(1)
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
 			Return(dao.Order{ID: orderID, Status: dao.OrderStatusNew}, nil)
 
@@ -180,7 +178,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 		ctx := context.Background()
 		orderID := int64(1)
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
 			Return(dao.Order{ID: orderID, Status: dao.OrderStatusPaid}, nil)
 
@@ -199,7 +197,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 		ctx := context.Background()
 		order := dao.Order{ID: 10, Status: dao.OrderStatusCancelled, Items: []dao.Item{{SkuID: 5, Count: 3}}}
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, int64(10)).
 			Return(order, nil)
 
@@ -214,7 +212,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 		ctx := context.Background()
 		order := dao.Order{ID: 10, Status: dao.OrderStatusAwaitingPayment, Items: []dao.Item{{SkuID: 5, Count: 3}}}
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
 			Return(order, nil)
 
@@ -237,7 +235,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 		ctx := context.Background()
 		order := dao.Order{ID: 10, Status: dao.OrderStatusNew, Items: []dao.Item{{SkuID: 5, Count: 3}}}
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
 			Return(order, nil)
 
@@ -253,7 +251,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 		ctx := context.Background()
 		orderID := int64(1)
 
-		s.or.GetMock.
+		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
 			Return(dao.Order{}, repository.ErrNotFound)
 

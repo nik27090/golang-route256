@@ -12,6 +12,20 @@ type Config struct {
 		GrpcPort int    `yaml:"grpc_port"`
 		HTTPPort int    `yaml:"http_port"`
 	} `yaml:"service"`
+	DBMaster struct {
+		Host     string `yaml:"host"`
+		Port     int    `yaml:"port"`
+		User     string `yaml:"user"`
+		Password string `yaml:"password"`
+		DBName   string `yaml:"db_name"`
+	} `yaml:"db_master"`
+	DBReplica struct {
+		Host     string `yaml:"host"`
+		Port     int    `yaml:"port"`
+		User     string `yaml:"user"`
+		Password string `yaml:"password"`
+		DBName   string `yaml:"db_name"`
+	} `yaml:"db_replica"`
 }
 
 func LoadConfig(filename string) (*Config, error) {

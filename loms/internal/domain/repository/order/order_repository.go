@@ -22,7 +22,11 @@ func NewOrderRepository() *OrderRepository {
 	}
 }
 
-func (r *OrderRepository) Get(_ context.Context, id int64) (dao.Order, error) {
+func (r *OrderRepository) Get(ctx context.Context, id int64) (dao.Order, error) {
+	return r.GetForUpdate(ctx, id)
+}
+
+func (r *OrderRepository) GetForUpdate(_ context.Context, id int64) (dao.Order, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 

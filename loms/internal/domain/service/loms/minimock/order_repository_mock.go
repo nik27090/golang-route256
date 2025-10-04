@@ -25,6 +25,12 @@ type OrderRepositoryMock struct {
 	beforeGetCounter uint64
 	GetMock          mOrderRepositoryMockGet
 
+	funcGetForUpdate          func(ctx context.Context, id int64) (o1 dao.Order, err error)
+	inspectFuncGetForUpdate   func(ctx context.Context, id int64)
+	afterGetForUpdateCounter  uint64
+	beforeGetForUpdateCounter uint64
+	GetForUpdateMock          mOrderRepositoryMockGetForUpdate
+
 	funcInsert          func(ctx context.Context, order dao.Order) (o1 dao.Order, err error)
 	inspectFuncInsert   func(ctx context.Context, order dao.Order)
 	afterInsertCounter  uint64
@@ -48,6 +54,9 @@ func NewOrderRepositoryMock(t minimock.Tester) *OrderRepositoryMock {
 
 	m.GetMock = mOrderRepositoryMockGet{mock: m}
 	m.GetMock.callArgs = []*OrderRepositoryMockGetParams{}
+
+	m.GetForUpdateMock = mOrderRepositoryMockGetForUpdate{mock: m}
+	m.GetForUpdateMock.callArgs = []*OrderRepositoryMockGetForUpdateParams{}
 
 	m.InsertMock = mOrderRepositoryMockInsert{mock: m}
 	m.InsertMock.callArgs = []*OrderRepositoryMockInsertParams{}
@@ -362,6 +371,311 @@ func (m *OrderRepositoryMock) MinimockGetInspect() {
 	if !m.GetMock.invocationsDone() && afterGetCounter > 0 {
 		m.t.Errorf("Expected %d calls to OrderRepositoryMock.Get but found %d calls",
 			mm_atomic.LoadUint64(&m.GetMock.expectedInvocations), afterGetCounter)
+	}
+}
+
+type mOrderRepositoryMockGetForUpdate struct {
+	mock               *OrderRepositoryMock
+	defaultExpectation *OrderRepositoryMockGetForUpdateExpectation
+	expectations       []*OrderRepositoryMockGetForUpdateExpectation
+
+	callArgs []*OrderRepositoryMockGetForUpdateParams
+	mutex    sync.RWMutex
+
+	expectedInvocations uint64
+}
+
+// OrderRepositoryMockGetForUpdateExpectation specifies expectation struct of the OrderRepository.GetForUpdate
+type OrderRepositoryMockGetForUpdateExpectation struct {
+	mock      *OrderRepositoryMock
+	params    *OrderRepositoryMockGetForUpdateParams
+	paramPtrs *OrderRepositoryMockGetForUpdateParamPtrs
+	results   *OrderRepositoryMockGetForUpdateResults
+	Counter   uint64
+}
+
+// OrderRepositoryMockGetForUpdateParams contains parameters of the OrderRepository.GetForUpdate
+type OrderRepositoryMockGetForUpdateParams struct {
+	ctx context.Context
+	id  int64
+}
+
+// OrderRepositoryMockGetForUpdateParamPtrs contains pointers to parameters of the OrderRepository.GetForUpdate
+type OrderRepositoryMockGetForUpdateParamPtrs struct {
+	ctx *context.Context
+	id  *int64
+}
+
+// OrderRepositoryMockGetForUpdateResults contains results of the OrderRepository.GetForUpdate
+type OrderRepositoryMockGetForUpdateResults struct {
+	o1  dao.Order
+	err error
+}
+
+// Expect sets up expected params for OrderRepository.GetForUpdate
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Expect(ctx context.Context, id int64) *mOrderRepositoryMockGetForUpdate {
+	if mmGetForUpdate.mock.funcGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
+	}
+
+	if mmGetForUpdate.defaultExpectation == nil {
+		mmGetForUpdate.defaultExpectation = &OrderRepositoryMockGetForUpdateExpectation{}
+	}
+
+	if mmGetForUpdate.defaultExpectation.paramPtrs != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by ExpectParams functions")
+	}
+
+	mmGetForUpdate.defaultExpectation.params = &OrderRepositoryMockGetForUpdateParams{ctx, id}
+	for _, e := range mmGetForUpdate.expectations {
+		if minimock.Equal(e.params, mmGetForUpdate.defaultExpectation.params) {
+			mmGetForUpdate.mock.t.Fatalf("Expectation set by When has same params: %#v", *mmGetForUpdate.defaultExpectation.params)
+		}
+	}
+
+	return mmGetForUpdate
+}
+
+// ExpectCtxParam1 sets up expected param ctx for OrderRepository.GetForUpdate
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) ExpectCtxParam1(ctx context.Context) *mOrderRepositoryMockGetForUpdate {
+	if mmGetForUpdate.mock.funcGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
+	}
+
+	if mmGetForUpdate.defaultExpectation == nil {
+		mmGetForUpdate.defaultExpectation = &OrderRepositoryMockGetForUpdateExpectation{}
+	}
+
+	if mmGetForUpdate.defaultExpectation.params != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Expect")
+	}
+
+	if mmGetForUpdate.defaultExpectation.paramPtrs == nil {
+		mmGetForUpdate.defaultExpectation.paramPtrs = &OrderRepositoryMockGetForUpdateParamPtrs{}
+	}
+	mmGetForUpdate.defaultExpectation.paramPtrs.ctx = &ctx
+
+	return mmGetForUpdate
+}
+
+// ExpectIdParam2 sets up expected param id for OrderRepository.GetForUpdate
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) ExpectIdParam2(id int64) *mOrderRepositoryMockGetForUpdate {
+	if mmGetForUpdate.mock.funcGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
+	}
+
+	if mmGetForUpdate.defaultExpectation == nil {
+		mmGetForUpdate.defaultExpectation = &OrderRepositoryMockGetForUpdateExpectation{}
+	}
+
+	if mmGetForUpdate.defaultExpectation.params != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Expect")
+	}
+
+	if mmGetForUpdate.defaultExpectation.paramPtrs == nil {
+		mmGetForUpdate.defaultExpectation.paramPtrs = &OrderRepositoryMockGetForUpdateParamPtrs{}
+	}
+	mmGetForUpdate.defaultExpectation.paramPtrs.id = &id
+
+	return mmGetForUpdate
+}
+
+// Inspect accepts an inspector function that has same arguments as the OrderRepository.GetForUpdate
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Inspect(f func(ctx context.Context, id int64)) *mOrderRepositoryMockGetForUpdate {
+	if mmGetForUpdate.mock.inspectFuncGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("Inspect function is already set for OrderRepositoryMock.GetForUpdate")
+	}
+
+	mmGetForUpdate.mock.inspectFuncGetForUpdate = f
+
+	return mmGetForUpdate
+}
+
+// Return sets up results that will be returned by OrderRepository.GetForUpdate
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Return(o1 dao.Order, err error) *OrderRepositoryMock {
+	if mmGetForUpdate.mock.funcGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
+	}
+
+	if mmGetForUpdate.defaultExpectation == nil {
+		mmGetForUpdate.defaultExpectation = &OrderRepositoryMockGetForUpdateExpectation{mock: mmGetForUpdate.mock}
+	}
+	mmGetForUpdate.defaultExpectation.results = &OrderRepositoryMockGetForUpdateResults{o1, err}
+	return mmGetForUpdate.mock
+}
+
+// Set uses given function f to mock the OrderRepository.GetForUpdate method
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Set(f func(ctx context.Context, id int64) (o1 dao.Order, err error)) *OrderRepositoryMock {
+	if mmGetForUpdate.defaultExpectation != nil {
+		mmGetForUpdate.mock.t.Fatalf("Default expectation is already set for the OrderRepository.GetForUpdate method")
+	}
+
+	if len(mmGetForUpdate.expectations) > 0 {
+		mmGetForUpdate.mock.t.Fatalf("Some expectations are already set for the OrderRepository.GetForUpdate method")
+	}
+
+	mmGetForUpdate.mock.funcGetForUpdate = f
+	return mmGetForUpdate.mock
+}
+
+// When sets expectation for the OrderRepository.GetForUpdate which will trigger the result defined by the following
+// Then helper
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) When(ctx context.Context, id int64) *OrderRepositoryMockGetForUpdateExpectation {
+	if mmGetForUpdate.mock.funcGetForUpdate != nil {
+		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
+	}
+
+	expectation := &OrderRepositoryMockGetForUpdateExpectation{
+		mock:   mmGetForUpdate.mock,
+		params: &OrderRepositoryMockGetForUpdateParams{ctx, id},
+	}
+	mmGetForUpdate.expectations = append(mmGetForUpdate.expectations, expectation)
+	return expectation
+}
+
+// Then sets up OrderRepository.GetForUpdate return parameters for the expectation previously defined by the When method
+func (e *OrderRepositoryMockGetForUpdateExpectation) Then(o1 dao.Order, err error) *OrderRepositoryMock {
+	e.results = &OrderRepositoryMockGetForUpdateResults{o1, err}
+	return e.mock
+}
+
+// Times sets number of times OrderRepository.GetForUpdate should be invoked
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Times(n uint64) *mOrderRepositoryMockGetForUpdate {
+	if n == 0 {
+		mmGetForUpdate.mock.t.Fatalf("Times of OrderRepositoryMock.GetForUpdate mock can not be zero")
+	}
+	mm_atomic.StoreUint64(&mmGetForUpdate.expectedInvocations, n)
+	return mmGetForUpdate
+}
+
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) invocationsDone() bool {
+	if len(mmGetForUpdate.expectations) == 0 && mmGetForUpdate.defaultExpectation == nil && mmGetForUpdate.mock.funcGetForUpdate == nil {
+		return true
+	}
+
+	totalInvocations := mm_atomic.LoadUint64(&mmGetForUpdate.mock.afterGetForUpdateCounter)
+	expectedInvocations := mm_atomic.LoadUint64(&mmGetForUpdate.expectedInvocations)
+
+	return totalInvocations > 0 && (expectedInvocations == 0 || expectedInvocations == totalInvocations)
+}
+
+// GetForUpdate implements loms_service.OrderRepository
+func (mmGetForUpdate *OrderRepositoryMock) GetForUpdate(ctx context.Context, id int64) (o1 dao.Order, err error) {
+	mm_atomic.AddUint64(&mmGetForUpdate.beforeGetForUpdateCounter, 1)
+	defer mm_atomic.AddUint64(&mmGetForUpdate.afterGetForUpdateCounter, 1)
+
+	if mmGetForUpdate.inspectFuncGetForUpdate != nil {
+		mmGetForUpdate.inspectFuncGetForUpdate(ctx, id)
+	}
+
+	mm_params := OrderRepositoryMockGetForUpdateParams{ctx, id}
+
+	// Record call args
+	mmGetForUpdate.GetForUpdateMock.mutex.Lock()
+	mmGetForUpdate.GetForUpdateMock.callArgs = append(mmGetForUpdate.GetForUpdateMock.callArgs, &mm_params)
+	mmGetForUpdate.GetForUpdateMock.mutex.Unlock()
+
+	for _, e := range mmGetForUpdate.GetForUpdateMock.expectations {
+		if minimock.Equal(*e.params, mm_params) {
+			mm_atomic.AddUint64(&e.Counter, 1)
+			return e.results.o1, e.results.err
+		}
+	}
+
+	if mmGetForUpdate.GetForUpdateMock.defaultExpectation != nil {
+		mm_atomic.AddUint64(&mmGetForUpdate.GetForUpdateMock.defaultExpectation.Counter, 1)
+		mm_want := mmGetForUpdate.GetForUpdateMock.defaultExpectation.params
+		mm_want_ptrs := mmGetForUpdate.GetForUpdateMock.defaultExpectation.paramPtrs
+
+		mm_got := OrderRepositoryMockGetForUpdateParams{ctx, id}
+
+		if mm_want_ptrs != nil {
+
+			if mm_want_ptrs.ctx != nil && !minimock.Equal(*mm_want_ptrs.ctx, mm_got.ctx) {
+				mmGetForUpdate.t.Errorf("OrderRepositoryMock.GetForUpdate got unexpected parameter ctx, want: %#v, got: %#v%s\n", *mm_want_ptrs.ctx, mm_got.ctx, minimock.Diff(*mm_want_ptrs.ctx, mm_got.ctx))
+			}
+
+			if mm_want_ptrs.id != nil && !minimock.Equal(*mm_want_ptrs.id, mm_got.id) {
+				mmGetForUpdate.t.Errorf("OrderRepositoryMock.GetForUpdate got unexpected parameter id, want: %#v, got: %#v%s\n", *mm_want_ptrs.id, mm_got.id, minimock.Diff(*mm_want_ptrs.id, mm_got.id))
+			}
+
+		} else if mm_want != nil && !minimock.Equal(*mm_want, mm_got) {
+			mmGetForUpdate.t.Errorf("OrderRepositoryMock.GetForUpdate got unexpected parameters, want: %#v, got: %#v%s\n", *mm_want, mm_got, minimock.Diff(*mm_want, mm_got))
+		}
+
+		mm_results := mmGetForUpdate.GetForUpdateMock.defaultExpectation.results
+		if mm_results == nil {
+			mmGetForUpdate.t.Fatal("No results are set for the OrderRepositoryMock.GetForUpdate")
+		}
+		return (*mm_results).o1, (*mm_results).err
+	}
+	if mmGetForUpdate.funcGetForUpdate != nil {
+		return mmGetForUpdate.funcGetForUpdate(ctx, id)
+	}
+	mmGetForUpdate.t.Fatalf("Unexpected call to OrderRepositoryMock.GetForUpdate. %v %v", ctx, id)
+	return
+}
+
+// GetForUpdateAfterCounter returns a count of finished OrderRepositoryMock.GetForUpdate invocations
+func (mmGetForUpdate *OrderRepositoryMock) GetForUpdateAfterCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmGetForUpdate.afterGetForUpdateCounter)
+}
+
+// GetForUpdateBeforeCounter returns a count of OrderRepositoryMock.GetForUpdate invocations
+func (mmGetForUpdate *OrderRepositoryMock) GetForUpdateBeforeCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmGetForUpdate.beforeGetForUpdateCounter)
+}
+
+// Calls returns a list of arguments used in each call to OrderRepositoryMock.GetForUpdate.
+// The list is in the same order as the calls were made (i.e. recent calls have a higher index)
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Calls() []*OrderRepositoryMockGetForUpdateParams {
+	mmGetForUpdate.mutex.RLock()
+
+	argCopy := make([]*OrderRepositoryMockGetForUpdateParams, len(mmGetForUpdate.callArgs))
+	copy(argCopy, mmGetForUpdate.callArgs)
+
+	mmGetForUpdate.mutex.RUnlock()
+
+	return argCopy
+}
+
+// MinimockGetForUpdateDone returns true if the count of the GetForUpdate invocations corresponds
+// the number of defined expectations
+func (m *OrderRepositoryMock) MinimockGetForUpdateDone() bool {
+	for _, e := range m.GetForUpdateMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			return false
+		}
+	}
+
+	return m.GetForUpdateMock.invocationsDone()
+}
+
+// MinimockGetForUpdateInspect logs each unmet expectation
+func (m *OrderRepositoryMock) MinimockGetForUpdateInspect() {
+	for _, e := range m.GetForUpdateMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			m.t.Errorf("Expected call to OrderRepositoryMock.GetForUpdate with params: %#v", *e.params)
+		}
+	}
+
+	afterGetForUpdateCounter := mm_atomic.LoadUint64(&m.afterGetForUpdateCounter)
+	// if default expectation was set then invocations count should be greater than zero
+	if m.GetForUpdateMock.defaultExpectation != nil && afterGetForUpdateCounter < 1 {
+		if m.GetForUpdateMock.defaultExpectation.params == nil {
+			m.t.Error("Expected call to OrderRepositoryMock.GetForUpdate")
+		} else {
+			m.t.Errorf("Expected call to OrderRepositoryMock.GetForUpdate with params: %#v", *m.GetForUpdateMock.defaultExpectation.params)
+		}
+	}
+	// if func was set then invocations count should be greater than zero
+	if m.funcGetForUpdate != nil && afterGetForUpdateCounter < 1 {
+		m.t.Error("Expected call to OrderRepositoryMock.GetForUpdate")
+	}
+
+	if !m.GetForUpdateMock.invocationsDone() && afterGetForUpdateCounter > 0 {
+		m.t.Errorf("Expected %d calls to OrderRepositoryMock.GetForUpdate but found %d calls",
+			mm_atomic.LoadUint64(&m.GetForUpdateMock.expectedInvocations), afterGetForUpdateCounter)
 	}
 }
 
@@ -1037,6 +1351,8 @@ func (m *OrderRepositoryMock) MinimockFinish() {
 		if !m.minimockDone() {
 			m.MinimockGetInspect()
 
+			m.MinimockGetForUpdateInspect()
+
 			m.MinimockInsertInspect()
 
 			m.MinimockUpdateStatusByIDInspect()
@@ -1065,6 +1381,7 @@ func (m *OrderRepositoryMock) minimockDone() bool {
 	done := true
 	return done &&
 		m.MinimockGetDone() &&
+		m.MinimockGetForUpdateDone() &&
 		m.MinimockInsertDone() &&
 		m.MinimockUpdateStatusByIDDone()
 }

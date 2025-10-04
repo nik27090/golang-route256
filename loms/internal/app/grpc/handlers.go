@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
 	loms_service "route256/loms/internal/domain/service/loms"
@@ -44,6 +45,7 @@ func (s *Server) OrderCreate(ctx context.Context, req *loms.OrderCreateRequest) 
 		if errors.Is(err, repository.ErrStockLimitIsNotEnough) {
 			return nil, status.Error(codes.FailedPrecondition, "stock limit is not enough")
 		}
+		slog.Error("order create error", "userID", req.GetUserId(), "items", daoItems, "error", err)
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
@@ -56,6 +58,7 @@ func (s *Server) OrderInfo(ctx context.Context, req *loms.OrderInfoRequest) (*lo
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "order not found")
 		}
+		slog.Error("order info error", "orderID", req.OrderId, "error", err)
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
@@ -76,6 +79,7 @@ func (s *Server) OrderPay(ctx context.Context, req *loms.OrderPayRequest) (*loms
 		if errors.Is(err, loms_service.ErrOrderIsNotAwaitingPayment) {
 			return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
 		}
+		slog.Error("order pay error", "orderID", req.OrderId, "error", err)
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
@@ -91,6 +95,7 @@ func (s *Server) OrderCancel(ctx context.Context, req *loms.OrderCancelRequest) 
 		if errors.Is(err, loms_service.ErrOrderIsNotAwaitingPayment) {
 			return nil, status.Error(codes.FailedPrecondition, "order is not awaiting payment")
 		}
+		slog.Error("order cancel error", "orderID", req.OrderId, "error", err)
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
@@ -103,6 +108,7 @@ func (s *Server) StocksInfo(ctx context.Context, req *loms.StocksInfoRequest) (*
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "stock not found")
 		}
+		slog.Error("order info error", "skuID", req.GetSku(), "error", err)
 		return nil, status.Error(codes.Internal, "internal error")
 	}
 
