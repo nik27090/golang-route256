@@ -10,10 +10,13 @@ import (
 	"route256/cart/internal/domain/cart/repository"
 	cartService "route256/cart/internal/domain/cart/service"
 	productService "route256/cart/internal/domain/product/service"
-	"route256/cart/internal/infra/clients"
 	"route256/cart/internal/infra/config"
+	grpc_clients "route256/cart/internal/infra/grps/clients"
 	"route256/cart/internal/infra/http/middlewares"
+	"route256/cart/internal/infra/metrics"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/pkg/errors"
 )
@@ -70,7 +73,7 @@ func (app *App) bootstrapHandlers() http.Handler {
 	}
 
 	lomsAddress := net.JoinHostPort(app.config.LomsService.Host, fmt.Sprint(app.config.LomsService.Port))
-	lomsClient, err := clients.NewLomsClient(lomsAddress)
+	lomsClient, err := grpc_clients.NewLomsClient(lomsAddress, metrics.NewGRPCMetrics("app_external"))
 	if err != nil {
 		panic(err)
 	}
@@ -81,13 +84,38 @@ func (app *App) bootstrapHandlers() http.Handler {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /user/{"+server.UserID+"}/cart", s.GetCartHandler)
-	mux.HandleFunc("POST /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.AddItemToCartHandler)
-	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart/{"+server.SkuID+"}", s.DeleteItemHandler)
-	mux.HandleFunc("DELETE /user/{"+server.UserID+"}/cart", s.ClearCartHandler)
-	mux.HandleFunc("POST  /checkout/{"+server.UserID+"}", s.CheckoutHandler)
+	mux.Handle(server.MetricRoute, middlewares.WithRouteLabel(
+		server.MetricRoute,
+		promhttp.Handler(),
+	))
+	mux.Handle(server.GetCartRoute,
+		middlewares.WithRouteLabel(
+			server.GetCartRoute,
+			http.HandlerFunc(s.GetCartHandler),
+		))
+	mux.Handle(server.AddItemToCardRoute,
+		middlewares.WithRouteLabel(
+			server.AddItemToCardRoute,
+			http.HandlerFunc(s.AddItemToCartHandler),
+		))
+	mux.Handle(server.DeleteItemRoute,
+		middlewares.WithRouteLabel(
+			server.DeleteItemRoute,
+			http.HandlerFunc(s.DeleteItemHandler),
+		))
+	mux.Handle(server.ClearCartRoute,
+		middlewares.WithRouteLabel(
+			server.ClearCartRoute,
+			http.HandlerFunc(s.ClearCartHandler),
+		))
+	mux.Handle(server.CheckoutRoute,
+		middlewares.WithRouteLabel(
+			server.CheckoutRoute,
+			http.HandlerFunc(s.CheckoutHandler),
+		))
 
 	limited := middlewares.BodyLimit(maxRequestBodyBytes)(mux)
+	logged := middlewares.Logging(limited)
 
-	return middlewares.Logging(limited)
+	return middlewares.HTTPMetrics(metrics.NewHTTPMetrics("app"))(logged)
 }

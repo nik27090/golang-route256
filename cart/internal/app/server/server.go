@@ -7,8 +7,14 @@ import (
 )
 
 const (
-	UserID = "user_id"
-	SkuID  = "sku_id"
+	UserID             = "user_id"
+	SkuID              = "sku_id"
+	GetCartRoute       = "GET /user/{" + UserID + "}/cart"
+	AddItemToCardRoute = "POST /user/{" + UserID + "}/cart/{" + SkuID + "}"
+	DeleteItemRoute    = "DELETE /user/{" + UserID + "}/cart/{" + SkuID + "}"
+	ClearCartRoute     = "DELETE /user/{" + UserID + "}/cart"
+	CheckoutRoute      = "POST  /checkout/{" + UserID + "}"
+	MetricRoute        = "GET /metrics"
 )
 
 //go:generate minimock -i CartService -o ./minimock/cart_service_mock.go -n CartServiceMock -p server_test

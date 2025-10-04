@@ -10,13 +10,14 @@ import (
 	"net/http"
 	"net/url"
 	"route256/cart/internal/infra/sync/errgroup"
+	"route256/cart/internal/infra/metrics"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"route256/cart/internal/domain/model"
-	"route256/cart/internal/infra/http/roud_trippers"
+	"route256/cart/internal/infra/http/round_trippers"
 )
 
 type ProductService struct {
@@ -52,12 +53,18 @@ func New(opts Opts) (*ProductService, error) {
 	}
 
 	baseTransport := http.DefaultTransport
-	authed := &roud_trippers.AuthTransport{
-		Token: opts.Token,
-		Base:  baseTransport,
+
+	mrt := &round_trippers.MetricsRoundTripper{
+		M:    metrics.NewHTTPMetrics("app_external"),
+		Base: baseTransport,
 	}
 
-	rt := &roud_trippers.RetryTransport{
+	authed := &round_trippers.AuthTransport{
+		Token: opts.Token,
+		Base:  mrt,
+	}
+
+	rt := &round_trippers.RetryTransport{
 		Base:       authed,
 		MaxRetries: 3,
 		RetryStatuses: map[int]struct{}{
@@ -92,6 +99,7 @@ func (c *ProductService) GetOneProductBySku(ctx context.Context, sku uint64) (*m
 	if err != nil {
 		return nil, err
 	}
+	req = round_trippers.WithExternalRouteLabel(req, "GET /product/{sku}")
 
 	resp, err := c.http.Do(req)
 	if err != nil {

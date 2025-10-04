@@ -1,7 +1,9 @@
-package clients
+package grpc_clients
 
 import (
 	"fmt"
+	"route256/cart/internal/infra/grps/interceptors"
+	"route256/cart/internal/infra/metrics"
 	"route256/cart/pkg/loms/v1"
 
 	"golang.org/x/net/context"
@@ -14,8 +16,11 @@ type LomsClient struct {
 	lc   loms.LomsClient
 }
 
-func NewLomsClient(addr string) (*LomsClient, error) {
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+func NewLomsClient(addr string, m *metrics.GRPCMetrics) (*LomsClient, error) {
+	opts := []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithUnaryInterceptor(interceptors.MetricsUnaryInterceptor(m)),
+	}
 	conn, err := grpc.NewClient("dns:///"+addr, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("dial loms: %w", err)

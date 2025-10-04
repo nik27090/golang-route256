@@ -14,9 +14,12 @@ import (
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
+	"route256/loms/internal/infra/metrics"
 	"route256/loms/pkg/api/loms/v1"
 	"strings"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/go-openapi/runtime/middleware"
 	"golang.org/x/net/context"
@@ -106,8 +109,9 @@ func NewApp(configPath string) (*App, error) {
 			}
 		}
 
-		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
-		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool)
+		dbMetrics := metrics.NewDBMetrics("postgres")
+		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool, dbMetrics)
+		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool, dbMetrics)
 
 		txManager = postgres.NewTxManager(masterPool)
 	default:
@@ -116,7 +120,11 @@ func NewApp(configPath string) (*App, error) {
 
 	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager)
 
-	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(grpcApp.ValidationInterceptor()))
+	grpcServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			grpcApp.ValidationInterceptor(),
+			grpcApp.MetricsUnaryInterceptor(metrics.NewGRPCMetrics("app")),
+		))
 	reflection.Register(grpcServer)
 	lomsHandler := grpcApp.NewServer(lomsService)
 	loms.RegisterLomsServer(grpcServer, lomsHandler)
@@ -148,6 +156,8 @@ func NewApp(configPath string) (*App, error) {
 	httpMux.Handle("/swagger.json", swaggerJSON)
 	httpMux.Handle("/swagger", swaggerUI)
 	httpMux.Handle("/", mux)
+
+	httpMux.Handle("/metrics", promhttp.Handler())
 
 	httpServer := &http.Server{
 		Addr:              app.httpAddr,
