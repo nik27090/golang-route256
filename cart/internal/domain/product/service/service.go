@@ -9,8 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"route256/cart/internal/infra/sync/errgroup"
 	"route256/cart/internal/infra/metrics"
+	"route256/cart/internal/infra/sync/errgroup"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,8 +74,8 @@ func New(opts Opts) (*ProductService, error) {
 		Delay: 150 * time.Millisecond,
 	}
 
-	limiter := roud_trippers.NewLimiter(opts.Limit, opts.Burst)
-	rateLimiter := &roud_trippers.RateLimitTransport{
+	limiter := round_trippers.NewLimiter(opts.Limit, opts.Burst)
+	rateLimiter := &round_trippers.RateLimitTransport{
 		Base:    rt,
 		Limiter: limiter,
 	}

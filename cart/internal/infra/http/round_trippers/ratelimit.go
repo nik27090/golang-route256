@@ -1,4 +1,4 @@
-package roud_trippers
+package round_trippers
 
 import (
 	"context"
