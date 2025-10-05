@@ -35,9 +35,36 @@ func NewDBMetrics(ns string) *DBMetrics {
 	return m
 }
 
-func (m *DBMetrics) Inc(op string) {
+func (m *DBMetrics) inc(op string) {
 	m.reqs.WithLabelValues(op).Inc()
 }
-func (m *DBMetrics) Observe(op, status string, d time.Duration) {
+
+func (m *DBMetrics) observe(op, status string, d time.Duration) {
 	m.dur.WithLabelValues(op, status).Observe(d.Seconds())
+}
+
+func Call[T any](m *DBMetrics, op string, fn func() (T, error)) (res T, err error) {
+	start := time.Now()
+	defer func() {
+		status := DBStatusOk
+		if err != nil {
+			status = DBStatusError
+		}
+		m.observe(op, status, time.Since(start))
+	}()
+	m.inc(op)
+	return fn()
+}
+
+func (m *DBMetrics) Call(op string, fn func() error) (err error) {
+	start := time.Now()
+	defer func() {
+		status := DBStatusOk
+		if err != nil {
+			status = DBStatusError
+		}
+		m.observe(op, status, time.Since(start))
+	}()
+	m.inc(op)
+	return fn()
 }
