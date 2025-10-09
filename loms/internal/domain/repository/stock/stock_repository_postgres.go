@@ -15,25 +15,22 @@ import (
 
 type PostgresStocksRepository struct {
 	q *dbgen.Queries
-	m *metrics.DBMetrics
 }
 
-func NewPostgresStocksRepository(master, replica *pgxpool.Pool, m *metrics.DBMetrics) *PostgresStocksRepository {
+func NewPostgresStocksRepository(master, replica *pgxpool.Pool) *PostgresStocksRepository {
 	if replica == nil {
 		replica = master
 	}
 	return &PostgresStocksRepository{
 		q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica}),
-		m: m,
 	}
 }
 
 func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
 	ctx = postgres.WithRead(ctx)
 
-	s, err := metrics.Call(r.m, metrics.Select, func() (dbgen.Stock, error) {
-		return r.q.GetStock(ctx, id)
-	})
+	ctx = postgres.WithMethod(ctx, metrics.Select)
+	s, err := r.q.GetStock(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return dao.Stock{}, repository.ErrNotFound
@@ -48,12 +45,11 @@ func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.S
 }
 
 func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) error {
-	return r.m.Call(metrics.Update, func() error {
-		return r.q.UpdateStock(ctx, dbgen.UpdateStockParams{
-			SkuID:         st.SkuID,
-			TotalCount:    int32(st.TotalCount),    // #nosec G115
-			ReservedCount: int32(st.ReservedCount), // #nosec G115
-		})
+	ctx = postgres.WithMethod(ctx, metrics.Update)
+	return r.q.UpdateStock(ctx, dbgen.UpdateStockParams{
+		SkuID:         st.SkuID,
+		TotalCount:    int32(st.TotalCount),    // #nosec G115
+		ReservedCount: int32(st.ReservedCount), // #nosec G115
 	})
 }
 
@@ -68,9 +64,8 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 		needBySKU[it.SkuID] += n
 	}
 
-	rows, err := metrics.Call(r.m, metrics.Select, func() ([]dbgen.Stock, error) {
-		return r.q.GetStocksForUpdate(ctx, skus)
-	})
+	ctx = postgres.WithMethod(ctx, metrics.Select)
+	rows, err := r.q.GetStocksForUpdate(ctx, skus)
 	if err != nil {
 		return err
 	}
@@ -85,11 +80,10 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 		}
 	}
 
-	return r.m.Call(metrics.Update, func() error {
-		return r.q.IncReserve(ctx, dbgen.IncReserveParams{
-			SkuIds: skus,
-			Needs:  needs,
-		})
+	ctx = postgres.WithMethod(ctx, metrics.Insert)
+	return r.q.IncReserve(ctx, dbgen.IncReserveParams{
+		SkuIds: skus,
+		Needs:  needs,
 	})
 }
 
@@ -106,11 +100,10 @@ func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) 
 		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
 
-	return r.m.Call(metrics.Update, func() error {
-		return r.q.Apply(ctx, dbgen.ApplyParams{
-			SkuID: skus,
-			Needs: counts,
-		})
+	ctx = postgres.WithMethod(ctx, metrics.Update)
+	return r.q.Apply(ctx, dbgen.ApplyParams{
+		SkuID: skus,
+		Needs: counts,
 	})
 }
 
@@ -125,10 +118,9 @@ func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item)
 		skus = append(skus, it.SkuID)
 		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
-	return r.m.Call(metrics.Update, func() error {
-		return r.q.DecReserve(ctx, dbgen.DecReserveParams{
-			SkuID: skus,
-			Needs: counts,
-		})
+	ctx = postgres.WithMethod(ctx, metrics.Update)
+	return r.q.DecReserve(ctx, dbgen.DecReserveParams{
+		SkuID: skus,
+		Needs: counts,
 	})
 }

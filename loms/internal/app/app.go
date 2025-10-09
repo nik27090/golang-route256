@@ -14,7 +14,6 @@ import (
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
-	"route256/loms/internal/infra/metrics"
 	"route256/loms/pkg/api/loms/v1"
 	"strings"
 	"time"
@@ -109,9 +108,8 @@ func NewApp(configPath string) (*App, error) {
 			}
 		}
 
-		dbMetrics := metrics.NewDBMetrics("postgres")
-		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool, dbMetrics)
-		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool, dbMetrics)
+		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
+		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool)
 
 		txManager = postgres.NewTxManager(masterPool)
 	default:
@@ -123,7 +121,7 @@ func NewApp(configPath string) (*App, error) {
 	grpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			grpcApp.ValidationInterceptor(),
-			grpcApp.MetricsUnaryInterceptor(metrics.NewGRPCMetrics("app")),
+			grpcApp.MetricsUnaryInterceptor(),
 		))
 	reflection.Register(grpcServer)
 	lomsHandler := grpcApp.NewServer(lomsService)
