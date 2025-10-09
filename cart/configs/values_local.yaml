@@ -4,8 +4,8 @@ service:
   workers: 5
 
 jaeger:
-  host: localhost
-  port: 6831
+  host: jaeger
+  port: 4318
 
 product_service:
   host: product-service

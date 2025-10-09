@@ -4,6 +4,7 @@ import (
 	"context"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	"route256/cart/internal/infra/tracing"
 )
 
 const (
@@ -28,10 +29,12 @@ type CartService interface {
 
 type Server struct {
 	cartService CartService
+	tracer      tracing.Tracer
 }
 
-func New(cartService CartService) *Server {
+func New(cartService CartService, t tracing.Tracer) *Server {
 	return &Server{
 		cartService: cartService,
+		tracer:      t,
 	}
 }

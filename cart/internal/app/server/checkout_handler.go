@@ -12,6 +12,9 @@ import (
 
 // POST /checkout/<user_id>
 func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, span := s.tracer.Start(r.Context(), CheckoutRoute)
+	defer span.End()
+
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
 		slog.Error("checkout error", "error", err)
@@ -24,7 +27,7 @@ func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orderID, err := s.cartService.Checkout(r.Context(), userID)
+	orderID, err := s.cartService.Checkout(ctx, userID)
 
 	if err != nil {
 		if errors.Is(err, model.ErrCartNotFound) {

@@ -9,6 +9,9 @@ import (
 
 // DELETE /user/{userId}/cart
 func (s *Server) ClearCartHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, span := s.tracer.Start(r.Context(), ClearCartRoute)
+	defer span.End()
+
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
 		slog.Error("clear cart error", "user_id", userID, "error", err)
@@ -21,7 +24,7 @@ func (s *Server) ClearCartHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.cartService.ClearCartByUserID(r.Context(), uint64(userID)); err != nil {
+	if err := s.cartService.ClearCartByUserID(ctx, uint64(userID)); err != nil {
 		slog.Error("clear cart error", "user_id", userID, "error", err)
 		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return

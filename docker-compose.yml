@@ -108,6 +108,12 @@ services:
     ports:
       - "8082:8082"
 
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+
 volumes:
   prometheus_data: {}
   grafana_data: {}

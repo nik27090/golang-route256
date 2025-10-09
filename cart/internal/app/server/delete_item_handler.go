@@ -10,8 +10,10 @@ import (
 
 // DELETE /user/{userId}/cart/{skuId}
 func (s *Server) DeleteItemHandler(w http.ResponseWriter, r *http.Request) {
-	var request dto.DeleteItemRequest
+	ctx, span := s.tracer.Start(r.Context(), DeleteItemRoute)
+	defer span.End()
 
+	var request dto.DeleteItemRequest
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
 		slog.Error("delete item error", "error", err)
@@ -34,7 +36,7 @@ func (s *Server) DeleteItemHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.cartService.DeleteItemFromCart(r.Context(), uint64(request.UserID), uint64(request.SkuID)); err != nil {
+	if err := s.cartService.DeleteItemFromCart(ctx, uint64(request.UserID), uint64(request.SkuID)); err != nil {
 		slog.Error("delete item error", "user_id", userID, "sku_id", skuID, "error", err)
 		WriteError(w, http.StatusInternalServerError, http_errors.ErrInternalServer)
 		return

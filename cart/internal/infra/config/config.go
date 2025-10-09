@@ -22,6 +22,10 @@ type Config struct {
 		Host string `yaml:"host"`
 		Port int    `yaml:"port"`
 	} `yaml:"loms_service"`
+	Jaeger struct {
+		Host string `yaml:"host"`
+		Port int    `yaml:"port"`
+	} `yaml:"jaeger"`
 }
 
 func LoadConfig(filename string) (*Config, error) {

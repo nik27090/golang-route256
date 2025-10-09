@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/infra/http/round_trippers"
 )
@@ -54,9 +56,11 @@ func New(opts Opts) (*ProductService, error) {
 
 	baseTransport := http.DefaultTransport
 
+	traced := otelhttp.NewTransport(baseTransport)
+
 	mrt := &round_trippers.MetricsRoundTripper{
 		M:    metrics.NewHTTPMetrics("app_external"),
-		Base: baseTransport,
+		Base: traced,
 	}
 
 	authed := &round_trippers.AuthTransport{

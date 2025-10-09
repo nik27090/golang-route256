@@ -12,9 +12,16 @@ import (
 	productService "route256/cart/internal/domain/product/service"
 	"route256/cart/internal/infra/config"
 	grpc_clients "route256/cart/internal/infra/grps/clients"
+	"route256/cart/internal/infra/grps/interceptors"
 	"route256/cart/internal/infra/http/middlewares"
 	"route256/cart/internal/infra/metrics"
+	"route256/cart/internal/infra/tracing"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"golang.org/x/net/context"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -26,7 +33,10 @@ type App struct {
 	server http.Server
 }
 
-const maxRequestBodyBytes int64 = 1 << 20
+const (
+	maxRequestBodyBytes int64 = 1 << 20
+	appName                   = "cart"
+)
 
 func NewApp(configPath string) (*App, error) {
 	c, err := config.LoadConfig(configPath)
@@ -59,6 +69,18 @@ func (app *App) ListenAndServe() error {
 }
 
 func (app *App) bootstrapHandlers() http.Handler {
+	tm, shutdown, err := tracing.Init(context.Background(), appName, app.config.Jaeger.Host, app.config.Jaeger.Port)
+	if err != nil {
+		panic(err)
+	}
+	app.server.RegisterOnShutdown(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if er := shutdown(ctx); er != nil {
+			slog.Error("tracer shutdown failed", "err", er)
+		}
+	})
+
 	ps, err := productService.New(productService.Opts{
 		Scheme:  "http",
 		Host:    app.config.ProductService.Host,
@@ -73,14 +95,25 @@ func (app *App) bootstrapHandlers() http.Handler {
 	}
 
 	lomsAddress := net.JoinHostPort(app.config.LomsService.Host, fmt.Sprint(app.config.LomsService.Port))
-	lomsClient, err := grpc_clients.NewLomsClient(lomsAddress, metrics.NewGRPCMetrics("app_external"))
+	lomsOpts := []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(
+			otelgrpc.NewClientHandler(
+				otelgrpc.WithTracerProvider(tm.Provider),
+				otelgrpc.WithPropagators(tm.Propagator),
+			)),
+		grpc.WithUnaryInterceptor(
+			interceptors.MetricsUnaryInterceptor(metrics.NewGRPCMetrics("app_external")),
+		),
+	}
+	lomsClient, err := grpc_clients.NewLomsClient(lomsAddress, lomsOpts)
 	if err != nil {
 		panic(err)
 	}
 
 	memRepo := repository.NewInMemoryRepository()
-	cs := cartService.New(memRepo, ps, lomsClient)
-	s := server.New(cs)
+	cs := cartService.New(memRepo, ps, lomsClient, tm.Tracer)
+	s := server.New(cs, tm.Tracer)
 
 	mux := http.NewServeMux()
 

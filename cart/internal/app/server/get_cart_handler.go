@@ -11,6 +11,9 @@ import (
 
 // GET /user/{user_id}/cart
 func (s *Server) GetCartHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, span := s.tracer.Start(r.Context(), GetCartRoute)
+	defer span.End()
+
 	userID, err := strconv.ParseInt(r.PathValue(UserID), 10, 64)
 	if err != nil {
 		slog.Error("get cart item error", "error", err)
@@ -23,7 +26,7 @@ func (s *Server) GetCartHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cartResponse, err := s.cartService.GetCart(r.Context(), uint64(userID))
+	cartResponse, err := s.cartService.GetCart(ctx, uint64(userID))
 	if errors.Is(err, model.ErrCartNotFound) {
 		slog.Error("get cart item error", "user_id", userID, "error", err)
 		WriteError(w, http.StatusNotFound, http_errors.ErrCartNotFound)

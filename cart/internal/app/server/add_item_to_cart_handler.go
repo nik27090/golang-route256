@@ -13,6 +13,9 @@ import (
 
 // POST /user/{user_id}/cart/{sku_id}
 func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, span := s.tracer.Start(r.Context(), AddItemToCardRoute)
+	defer span.End()
+
 	var request dto.AddItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		if Write413IfTooLarge(w, err) {
@@ -51,7 +54,7 @@ func (s *Server) AddItemToCartHandler(w http.ResponseWriter, r *http.Request) {
 		Count:  uint64(request.Count),
 	}
 
-	if err := s.cartService.AddItemToCart(r.Context(), item); err != nil {
+	if err := s.cartService.AddItemToCart(ctx, item); err != nil {
 		if errors.Is(err, model.ErrProductNotFound) {
 			slog.Error("add items error", "user_id", userID, "item", item, "error", err)
 			WriteError(w, http.StatusPreconditionFailed, http_errors.ErrSkuMustExistInProductService)
