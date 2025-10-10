@@ -4,8 +4,8 @@ service:
   http_port: 8084
 
 jaeger:
-  host: localhost
-  port: 6831
+  host: jaeger
+  port: 4318
 
 db_master:
   host: postgres-master

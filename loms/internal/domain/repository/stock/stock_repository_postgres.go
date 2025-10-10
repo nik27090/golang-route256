@@ -8,6 +8,7 @@ import (
 	postgres "route256/loms/internal/infra/db"
 	dbgen "route256/loms/internal/infra/db/gen"
 	"route256/loms/internal/infra/metrics"
+	"route256/loms/internal/infra/tracing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,18 +16,23 @@ import (
 
 type PostgresStocksRepository struct {
 	q *dbgen.Queries
+	t tracing.Tracer
 }
 
-func NewPostgresStocksRepository(master, replica *pgxpool.Pool) *PostgresStocksRepository {
+func NewPostgresStocksRepository(master, replica *pgxpool.Pool, tracer tracing.Tracer) *PostgresStocksRepository {
 	if replica == nil {
 		replica = master
 	}
 	return &PostgresStocksRepository{
 		q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica}),
+		t: tracer,
 	}
 }
 
 func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
+	ctx, span := r.t.Start(ctx, "psql_GetStockByID")
+	defer span.End()
+
 	ctx = postgres.WithRead(ctx)
 
 	ctx = postgres.WithMethod(ctx, metrics.Select)
@@ -45,6 +51,9 @@ func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.S
 }
 
 func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) error {
+	ctx, span := r.t.Start(ctx, "psql_UpdateStock")
+	defer span.End()
+
 	ctx = postgres.WithMethod(ctx, metrics.Update)
 	return r.q.UpdateStock(ctx, dbgen.UpdateStockParams{
 		SkuID:         st.SkuID,
@@ -54,6 +63,9 @@ func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) err
 }
 
 func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_ReserveStock")
+	defer span.End()
+
 	skus := make([]int64, 0, len(items))
 	needs := make([]int32, 0, len(items))
 	needBySKU := make(map[int64]int32, len(items))
@@ -88,6 +100,9 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 }
 
 func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_ApplyReserveStock")
+	defer span.End()
+
 	if len(items) == 0 {
 		return nil
 	}
@@ -108,6 +123,9 @@ func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) 
 }
 
 func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_CancelReserveStock")
+	defer span.End()
+
 	if len(items) == 0 {
 		return nil
 	}

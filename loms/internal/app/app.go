@@ -14,9 +14,13 @@ import (
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
+	"route256/loms/internal/infra/tracing"
 	"route256/loms/pkg/api/loms/v1"
 	"strings"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -46,6 +50,7 @@ var swaggerDoc []byte
 const (
 	postgresStorage = "postgres"
 	memoryStorage   = "memory"
+	appName         = "loms"
 )
 
 func NewApp(configPath string) (*App, error) {
@@ -62,6 +67,11 @@ func NewApp(configPath string) (*App, error) {
 	app := &App{
 		grpcAddr: net.JoinHostPort(cfg.Service.Host, fmt.Sprint(cfg.Service.GrpcPort)),
 		httpAddr: net.JoinHostPort(cfg.Service.Host, fmt.Sprint(cfg.Service.HTTPPort)),
+	}
+
+	tm, _, err := tracing.Init(context.Background(), appName, cfg.Jaeger.Host, cfg.Jaeger.Port)
+	if err != nil {
+		panic(err)
 	}
 
 	storage := strings.ToLower(os.Getenv("LOMS_STORAGE"))
@@ -108,17 +118,21 @@ func NewApp(configPath string) (*App, error) {
 			}
 		}
 
-		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
-		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool)
+		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool, tm.Tracer)
+		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool, tm.Tracer)
 
 		txManager = postgres.NewTxManager(masterPool)
 	default:
 		return nil, fmt.Errorf("unknown LOMS_STORAGE=%q (use 'postgres' or 'memory')", storage)
 	}
 
-	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager)
+	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer)
 
 	grpcServer := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler(
+			otelgrpc.WithTracerProvider(tm.Provider),
+			otelgrpc.WithPropagators(tm.Propagator),
+		)),
 		grpc.ChainUnaryInterceptor(
 			grpcApp.ValidationInterceptor(),
 			grpcApp.MetricsUnaryInterceptor(),
@@ -130,6 +144,9 @@ func NewApp(configPath string) (*App, error) {
 	conn, err := grpc.NewClient(
 		"dns:///"+app.grpcAddr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler(
+			otelgrpc.WithTracerProvider(tm.Provider),
+			otelgrpc.WithPropagators(tm.Propagator))),
 	)
 	if err != nil {
 		return nil, err
@@ -157,9 +174,14 @@ func NewApp(configPath string) (*App, error) {
 
 	httpMux.Handle("/metrics", promhttp.Handler())
 
+	otelHTTP := otelhttp.NewHandler(httpMux, "http.gateway",
+		otelhttp.WithTracerProvider(tm.Provider),
+		otelhttp.WithPropagators(tm.Propagator),
+	)
+
 	httpServer := &http.Server{
 		Addr:              app.httpAddr,
-		Handler:           httpMux,
+		Handler:           otelHTTP,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

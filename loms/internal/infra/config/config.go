@@ -26,6 +26,10 @@ type Config struct {
 		Password string `yaml:"password"`
 		DBName   string `yaml:"db_name"`
 	} `yaml:"db_replica"`
+	Jaeger struct {
+		Host string `yaml:"host"`
+		Port int    `yaml:"port"`
+	} `yaml:"jaeger"`
 }
 
 func LoadConfig(filename string) (*Config, error) {
