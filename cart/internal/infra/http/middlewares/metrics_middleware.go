@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func HTTPMetrics(m *metrics.HTTPMetrics) func(http.Handler) http.Handler {
+func HTTPMetrics() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -19,8 +19,8 @@ func HTTPMetrics(m *metrics.HTTPMetrics) func(http.Handler) http.Handler {
 			if !ok {
 				route = "unknown"
 			}
-			m.IncRequest(route, strconv.Itoa(rw.status))
-			m.StoreRequestDuration(route, strconv.Itoa(rw.status), time.Since(start))
+			metrics.IncHttpRequests(route, strconv.Itoa(rw.status))
+			metrics.ObserveHttpRequestDuration(route, strconv.Itoa(rw.status), time.Since(start))
 		})
 	}
 }

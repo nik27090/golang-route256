@@ -8,7 +8,6 @@ import (
 )
 
 type MetricsRoundTripper struct {
-	M    *metrics.HTTPMetrics
 	Base http.RoundTripper
 }
 
@@ -27,8 +26,8 @@ func (t *MetricsRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 		status = strconv.Itoa(resp.StatusCode)
 	}
 
-	t.M.IncRequest(route, status)
-	t.M.StoreRequestDuration(route, status, time.Since(start))
+	metrics.IncHttpExternalRequests(route, status)
+	metrics.ObserveHttpExternalRequestDuration(route, status, time.Since(start))
 
 	return resp, err
 }

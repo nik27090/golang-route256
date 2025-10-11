@@ -14,7 +14,6 @@ import (
 	grpc_clients "route256/cart/internal/infra/grps/clients"
 	"route256/cart/internal/infra/grps/interceptors"
 	"route256/cart/internal/infra/http/middlewares"
-	"route256/cart/internal/infra/metrics"
 	"route256/cart/internal/infra/tracing"
 	"time"
 
@@ -103,7 +102,7 @@ func (app *App) bootstrapHandlers() http.Handler {
 				otelgrpc.WithPropagators(tm.Propagator),
 			)),
 		grpc.WithUnaryInterceptor(
-			interceptors.MetricsUnaryInterceptor(metrics.NewGRPCMetrics("app_external")),
+			interceptors.MetricsUnaryInterceptor(),
 		),
 	}
 	lomsClient, err := grpc_clients.NewLomsClient(lomsAddress, lomsOpts)
@@ -150,5 +149,5 @@ func (app *App) bootstrapHandlers() http.Handler {
 	limited := middlewares.BodyLimit(maxRequestBodyBytes)(mux)
 	logged := middlewares.Logging(limited)
 
-	return middlewares.HTTPMetrics(metrics.NewHTTPMetrics("app"))(logged)
+	return middlewares.HTTPMetrics()(logged)
 }

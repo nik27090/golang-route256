@@ -9,7 +9,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func MetricsUnaryInterceptor(m *metrics.GRPCMetrics) grpc.UnaryClientInterceptor {
+func MetricsUnaryInterceptor() grpc.UnaryClientInterceptor {
 	return func(
 		ctx context.Context,
 		method string,
@@ -25,8 +25,8 @@ func MetricsUnaryInterceptor(m *metrics.GRPCMetrics) grpc.UnaryClientInterceptor
 		st := status.Convert(err)
 		code := int(st.Code())
 
-		m.IncRequest(method, code)
-		m.StoreRequestDuration(method, code, time.Since(start))
+		metrics.IncGrpcExternalRequests(method, code)
+		metrics.ObserveGrpcExternalRequestDuration(method, code, time.Since(start))
 
 		return err
 	}

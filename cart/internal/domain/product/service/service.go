@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"route256/cart/internal/infra/metrics"
 	"route256/cart/internal/infra/sync/errgroup"
 	"strconv"
 	"strings"
@@ -59,7 +58,6 @@ func New(opts Opts) (*ProductService, error) {
 	traced := otelhttp.NewTransport(baseTransport)
 
 	mrt := &round_trippers.MetricsRoundTripper{
-		M:    metrics.NewHTTPMetrics("app_external"),
 		Base: traced,
 	}
 
