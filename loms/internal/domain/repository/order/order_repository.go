@@ -2,9 +2,9 @@ package order_repository
 
 import (
 	"context"
-	"log"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
+	"route256/loms/internal/infra/logger"
 	"sort"
 	"sync"
 )
@@ -26,13 +26,13 @@ func (r *OrderRepository) Get(ctx context.Context, id int64) (dao.Order, error) 
 	return r.GetForUpdate(ctx, id)
 }
 
-func (r *OrderRepository) GetForUpdate(_ context.Context, id int64) (dao.Order, error) {
+func (r *OrderRepository) GetForUpdate(ctx context.Context, id int64) (dao.Order, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	order, ok := r.data[id]
 	if !ok {
-		log.Printf("Order with id %d not found", id)
+		logger.InfowCtx(ctx, "Order not found", "orderID", id)
 		return dao.Order{}, repository.ErrNotFound
 	}
 	sort.Slice(order.Items, func(i, j int) bool { return order.Items[i].SkuID < order.Items[j].SkuID })
@@ -40,7 +40,7 @@ func (r *OrderRepository) GetForUpdate(_ context.Context, id int64) (dao.Order, 
 	return order, nil
 }
 
-func (r *OrderRepository) Insert(_ context.Context, order dao.Order) (dao.Order, error) {
+func (r *OrderRepository) Insert(ctx context.Context, order dao.Order) (dao.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -48,7 +48,7 @@ func (r *OrderRepository) Insert(_ context.Context, order dao.Order) (dao.Order,
 	r.nextID++
 
 	if _, ok := r.data[order.ID]; ok {
-		log.Printf("Order with id %d is duplicate", order.ID)
+		logger.WarnwCtx(ctx, "Order duplicate", "orderID", order.ID)
 		return dao.Order{}, repository.ErrDuplicate
 	}
 	r.data[order.ID] = order
@@ -56,18 +56,18 @@ func (r *OrderRepository) Insert(_ context.Context, order dao.Order) (dao.Order,
 	return order, nil
 }
 
-func (r *OrderRepository) UpdateStatusByID(_ context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (dao.Order, error) {
+func (r *OrderRepository) UpdateStatusByID(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (dao.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	order, ok := r.data[id]
 	if !ok {
-		log.Printf("Order with id %d not found", id)
+		logger.InfowCtx(ctx, "Order not found", "orderID", id)
 		return dao.Order{}, repository.ErrNotFound
 	}
 
 	if order.Status != oldStatus {
-		log.Printf("Order with id %d is not in %s state", id, oldStatus)
+		logger.InfowCtx(ctx, "Order is not in right state", "orderID", id, "orderStatus", oldStatus)
 		return dao.Order{}, repository.ErrNotCorrectState
 	}
 

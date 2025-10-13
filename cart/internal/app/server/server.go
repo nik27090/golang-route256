@@ -16,6 +16,7 @@ const (
 	ClearCartRoute     = "DELETE /user/{" + UserID + "}/cart"
 	CheckoutRoute      = "POST  /checkout/{" + UserID + "}"
 	MetricRoute        = "GET /metrics"
+	UnknownRoute       = "unknown"
 )
 
 //go:generate minimock -i CartService -o ./minimock/cart_service_mock.go -n CartServiceMock -p server_test

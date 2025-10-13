@@ -8,8 +8,9 @@ import (
 
 type Config struct {
 	Service struct {
-		Host string `yaml:"host"`
-		Port int    `yaml:"port"`
+		Host     string `yaml:"host"`
+		Port     int    `yaml:"port"`
+		LogLevel string `yaml:"log_level"`
 	} `yaml:"service"`
 	ProductService struct {
 		Host  string `yaml:"host"`

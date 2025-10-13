@@ -3,10 +3,10 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	"route256/cart/internal/infra/logger"
 	"route256/cart/internal/infra/tracing"
 	"route256/cart/pkg/loms/v1"
 	"sort"
@@ -113,13 +113,13 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 		}
 
 		if item.Count > math.MaxUint32 {
-			slog.Error("count overflow", "count", item.Count)
+			logger.ErrorwCtx(ctx, "count overflow", "count", item.Count)
 			return nil, fmt.Errorf("count overflow: %d", item.Count)
 		}
 		count := uint32(item.Count) // #nosec G115 — проверку на переполнение сделали выше
 
 		if p.Sku > math.MaxInt64 {
-			slog.Error("sku overflow", "sku", p.Sku)
+			logger.ErrorwCtx(ctx, "sku overflow", "sku", p.Sku)
 			return nil, fmt.Errorf("sku overflow: %d", p.Sku)
 		}
 		s := int64(p.Sku) // #nosec G115 — проверку на переполнение сделали выше
@@ -172,7 +172,7 @@ func (cs *CartService) Checkout(ctx context.Context, userID int64) (int64, error
 	}
 
 	if err := cs.repository.DeleteItemsByUserID(ctx, uint64(userID)); err != nil {
-		slog.Error("delete items by user id", "user_id", userID, "error", err)
+		logger.ErrorwCtx(ctx, "delete items by user id", "error", err)
 		return 0, err
 	}
 

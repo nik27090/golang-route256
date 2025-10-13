@@ -2,12 +2,13 @@ package middlewares
 
 import (
 	"net/http"
+	"route256/cart/internal/app/server"
 	"route256/cart/internal/infra/metrics"
 	"strconv"
 	"time"
 )
 
-func HTTPMetrics() func(http.Handler) http.Handler {
+func httpMetrics() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -17,10 +18,10 @@ func HTTPMetrics() func(http.Handler) http.Handler {
 
 			route, ok := RouteLabelFromCtx(r)
 			if !ok {
-				route = "unknown"
+				route = server.UnknownRoute
 			}
-			metrics.IncHttpRequests(route, strconv.Itoa(rw.status))
-			metrics.ObserveHttpRequestDuration(route, strconv.Itoa(rw.status), time.Since(start))
+			metrics.IncHTTPRequests(route, strconv.Itoa(rw.status))
+			metrics.ObserveHTTPRequestDuration(route, strconv.Itoa(rw.status), time.Since(start))
 		})
 	}
 }

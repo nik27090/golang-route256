@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"route256/cart/internal/infra/logger"
 	"time"
 )
 
@@ -47,6 +48,7 @@ func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 
 		if t.shouldRetry(resp.StatusCode) && attempt < t.MaxRetries {
+			logger.ErrorwCtx(req.Context(), "Retrying request", "attempt", attempt, "status", resp.StatusCode, "error", err, "url", req.URL.String())
 			resp.Body.Close()
 
 			if err := sleepWithContext(req.Context(), t.Delay); err != nil {

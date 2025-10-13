@@ -11,6 +11,7 @@ type Config struct {
 		Host     string `yaml:"host"`
 		GrpcPort int    `yaml:"grpc_port"`
 		HTTPPort int    `yaml:"http_port"`
+		LogLevel string `yaml:"log_level"`
 	} `yaml:"service"`
 	DBMaster struct {
 		Host     string `yaml:"host"`

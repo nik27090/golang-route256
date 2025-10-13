@@ -2,6 +2,7 @@ package round_trippers
 
 import (
 	"net/http"
+	"route256/cart/internal/app/server"
 	"route256/cart/internal/infra/metrics"
 	"strconv"
 	"time"
@@ -16,7 +17,7 @@ func (t *MetricsRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 
 	route, ok := externalRouteLabelFromCtx(req)
 	if !ok {
-		route = "unknown"
+		route = server.UnknownRoute
 	}
 
 	resp, err := t.Base.RoundTrip(req)
@@ -26,8 +27,8 @@ func (t *MetricsRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 		status = strconv.Itoa(resp.StatusCode)
 	}
 
-	metrics.IncHttpExternalRequests(route, status)
-	metrics.ObserveHttpExternalRequestDuration(route, status, time.Since(start))
+	metrics.IncHTTPExternalRequests(route, status)
+	metrics.ObserveHTTPExternalRequestDuration(route, status, time.Since(start))
 
 	return resp, err
 }

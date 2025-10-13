@@ -1,10 +1,11 @@
 package metrics
 
 import (
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
 	"strconv"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
 var (
@@ -42,18 +43,18 @@ func ObserveGrpcExternalRequestDuration(method string, code int, duration time.D
 	grpcExternalRequestDuration.WithLabelValues(method, strconv.Itoa(code)).Observe(duration.Seconds())
 }
 
-func IncHttpExternalRequests(route string, status string) {
+func IncHTTPExternalRequests(route string, status string) {
 	httpExternalRequestsTotal.WithLabelValues(route, status).Inc()
 }
 
-func ObserveHttpExternalRequestDuration(route string, status string, duration time.Duration) {
+func ObserveHTTPExternalRequestDuration(route string, status string, duration time.Duration) {
 	httpExternalRequestDuration.WithLabelValues(route, status).Observe(duration.Seconds())
 }
 
-func IncHttpRequests(route string, status string) {
+func IncHTTPRequests(route string, status string) {
 	httpRequestsTotal.WithLabelValues(route, status).Inc()
 }
 
-func ObserveHttpRequestDuration(route string, status string, duration time.Duration) {
+func ObserveHTTPRequestDuration(route string, status string, duration time.Duration) {
 	httpRequestDuration.WithLabelValues(route, status).Observe(duration.Seconds())
 }

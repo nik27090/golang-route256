@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
+	"route256/loms/internal/infra/logger"
 	"sync"
 )
 
@@ -58,26 +58,26 @@ func (repo *StocksRepository) GetByID(_ context.Context, id int64) (dao.Stock, e
 
 	stock, ok := repo.data[id]
 	if !ok {
-		log.Printf("Stock with id %d not found", id)
+		logger.Infow("Stock with id %d not found", id)
 		return dao.Stock{}, repository.ErrNotFound
 	}
 	return stock, nil
 }
 
-func (repo *StocksRepository) Update(_ context.Context, newStock dao.Stock) error {
+func (repo *StocksRepository) Update(ctx context.Context, newStock dao.Stock) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 
 	_, ok := repo.data[newStock.SkuID]
 	if !ok {
-		log.Printf("Stock with id %d not found", newStock.SkuID)
+		logger.InfowCtx(ctx, "Stock not found", "stockID", newStock.SkuID)
 		return repository.ErrNotFound
 	}
 	repo.data[newStock.SkuID] = newStock
 	return nil
 }
 
-func (repo *StocksRepository) Reserve(_ context.Context, items []dao.Item) error {
+func (repo *StocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 
@@ -88,7 +88,7 @@ func (repo *StocksRepository) Reserve(_ context.Context, items []dao.Item) error
 		}
 		available := stock.TotalCount - stock.ReservedCount
 		if available < item.Count {
-			log.Printf("Stock with id %d is not enough", item.SkuID)
+			logger.InfowCtx(ctx, "Stock is not enough")
 			return repository.ErrStockLimitIsNotEnough
 		}
 	}

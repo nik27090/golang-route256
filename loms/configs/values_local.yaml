@@ -2,6 +2,7 @@ service:
   host: 0.0.0.0
   grpc_port: 8083
   http_port: 8084
+  log_level: debug
 
 jaeger:
   host: jaeger
