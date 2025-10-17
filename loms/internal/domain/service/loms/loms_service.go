@@ -5,7 +5,9 @@ import (
 	"errors"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
+	"route256/loms/internal/infra/kafka"
 	"route256/loms/internal/infra/tracing"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -34,19 +36,27 @@ type TxManager interface {
 	WithRepeatableRead(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
+type Publisher interface {
+	Publish(ctx context.Context, ev kafka.OrderEvent)
+	PublishSlice(ctx context.Context, ev []kafka.OrderEvent)
+	Close() error
+}
+
 type LomsService struct {
 	orderRepository OrderRepository
 	stockRepository StocksRepository
 	txManager       TxManager
 	tracer          tracing.Tracer
+	publisher       Publisher
 }
 
-func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository, tx TxManager, tracer tracing.Tracer) *LomsService {
+func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository, tx TxManager, tracer tracing.Tracer, pub Publisher) *LomsService {
 	return &LomsService{
 		orderRepository: orderRepository,
 		stockRepository: stockRepository,
 		txManager:       tx,
 		tracer:          tracer,
+		publisher:       pub,
 	}
 }
 
@@ -54,8 +64,11 @@ func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.
 	ctx, span := l.tracer.Start(ctx, "CreateOrder")
 	defer span.End()
 
-	var newID int64
-	var reserveErr error
+	var (
+		newID      int64
+		reserveErr error
+		events     []kafka.OrderEvent
+	)
 	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		insertedOrder, err := l.orderRepository.Insert(ctx, dao.Order{
 			UserID: userID, Status: dao.OrderStatusNew, Items: items,
@@ -63,14 +76,24 @@ func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.
 		if err != nil {
 			return status.Error(codes.Internal, "internal error")
 		}
+		events = append(events, kafka.OrderEvent{
+			OrderID: insertedOrder.ID,
+			Status:  insertedOrder.Status.String(),
+			Moment:  time.Now().UTC(),
+		})
 
 		if e := l.stockRepository.Reserve(ctx, items); e != nil {
 			if errors.Is(e, repository.ErrStockLimitIsNotEnough) {
 				reserveErr = e
-				_, err = l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
-				if err != nil {
-					return err
+				updatedOrder, er := l.orderRepository.UpdateStatusByID(ctx, insertedOrder.ID, insertedOrder.Status, dao.OrderStatusFailed)
+				if er != nil {
+					return er
 				}
+				events = append(events, kafka.OrderEvent{
+					OrderID: updatedOrder.ID,
+					Status:  updatedOrder.Status.String(),
+					Moment:  time.Now().UTC(),
+				})
 				return nil
 			}
 			return e
@@ -80,6 +103,11 @@ func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.
 		if err != nil {
 			return status.Error(codes.Internal, "internal error")
 		}
+		events = append(events, kafka.OrderEvent{
+			OrderID: ord.ID,
+			Status:  ord.Status.String(),
+			Moment:  time.Now().UTC(),
+		})
 
 		newID = ord.ID
 		return nil
@@ -87,6 +115,9 @@ func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.
 	if err != nil {
 		return 0, err
 	}
+
+	l.publisher.PublishSlice(ctx, events)
+
 	if reserveErr != nil {
 		return 0, reserveErr
 	}
@@ -109,7 +140,8 @@ func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
 	ctx, span := l.tracer.Start(ctx, "PayOrder")
 	defer span.End()
 
-	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+	var event kafka.OrderEvent
+	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
 			return err
@@ -124,16 +156,28 @@ func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
 		if e := l.stockRepository.Apply(ctx, order.Items); e != nil {
 			return e
 		}
-		_, err = l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusPaid)
+		updatedOrder, err := l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusPaid)
+		event = kafka.OrderEvent{
+			OrderID: updatedOrder.ID,
+			Status:  updatedOrder.Status.String(),
+			Moment:  time.Now().UTC(),
+		}
 		return err
 	})
+
+	if err == nil {
+		l.publisher.Publish(ctx, event)
+	}
+
+	return err
 }
 
 func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
 	ctx, span := l.tracer.Start(ctx, "CancelOrder")
 	defer span.End()
 
-	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
+	var event kafka.OrderEvent
+	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
 			return err
@@ -145,11 +189,21 @@ func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
 			return ErrOrderIsNotAwaitingPayment
 		}
 
-		if _, err := l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusCancelled); err != nil {
+		updatedOrder, err := l.orderRepository.UpdateStatusByID(ctx, order.ID, order.Status, dao.OrderStatusCancelled)
+		if err != nil {
 			return err
+		}
+		event = kafka.OrderEvent{
+			OrderID: updatedOrder.ID,
+			Status:  updatedOrder.Status.String(),
+			Moment:  time.Now().UTC(),
 		}
 		return l.stockRepository.Cancel(ctx, order.Items)
 	})
+	if err == nil {
+		l.publisher.Publish(ctx, event)
+	}
+	return err
 }
 
 func (l LomsService) GetStockInfo(ctx context.Context, skuID int64) (uint32, error) {

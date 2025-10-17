@@ -13,6 +13,7 @@ import (
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
 	"route256/loms/internal/infra/interceptors"
+	"route256/loms/internal/infra/kafka"
 	"route256/loms/internal/infra/logger"
 	"route256/loms/internal/infra/middlewares"
 	"route256/loms/internal/infra/tracing"
@@ -134,7 +135,13 @@ func NewApp(configPath string) (*App, error) {
 		return nil, fmt.Errorf("unknown LOMS_STORAGE=%q (use 'postgres' or 'memory')", storage)
 	}
 
-	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer)
+	kProducer, err := kafka.NewProducer([]string{cfg.Kafka.Brokers}, cfg.Kafka.Topic)
+	if err != nil {
+		return nil, errors.Wrap(err, "kafka.NewProducer")
+	}
+	app.closeFuncs = append(app.closeFuncs, func() { _ = kProducer.Close() })
+
+	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer, kProducer)
 
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler(

@@ -26,4 +26,4 @@ kafka:
   host: localhost
   port: 29092
   order_topic: loms.order-events
-  brokers: localhost:9092
+  brokers: kafka:9092
