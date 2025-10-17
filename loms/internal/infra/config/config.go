@@ -31,6 +31,12 @@ type Config struct {
 		Host string `yaml:"host"`
 		Port int    `yaml:"port"`
 	} `yaml:"jaeger"`
+	Kafka struct {
+		Host    string `yaml:"host"`
+		Port    int    `yaml:"port"`
+		Brokers string `yaml:"brokers"`
+		Topic   string `yaml:"order_topic"`
+	}
 }
 
 func LoadConfig(filename string) (*Config, error) {

@@ -32,7 +32,8 @@ func newSuite(t *testing.T) *suite {
 	or := loms_service_test.NewOrderRepositoryMock(mc)
 	sr := loms_service_test.NewStocksRepositoryMock(mc)
 	tracer := tracing.NewNoop().Tracer
-	sut := loms_service.NewLomsService(or, sr, tm, tracer)
+	pub := nopPublisher{}
+	sut := loms_service.NewLomsService(or, sr, tm, tracer, pub)
 
 	return &suite{
 		t:   t,
