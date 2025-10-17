@@ -131,6 +131,11 @@ services:
       KAFKA_LOG_DIRS: "/tmp/kraft-combined-logs"
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_MIN_INSYNC_REPLICAS: "1"
     healthcheck:
       test: [ "CMD-SHELL","/usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9092 >/dev/null 2>&1" ]
       interval: 5s
@@ -145,7 +150,7 @@ services:
     entrypoint: [ "/bin/bash","-lc" ]
     command:
       - >
-        /usr/bin/kafka-topics --bootstrap-server kafka:29092
+        /usr/bin/kafka-topics --bootstrap-server kafka:9092
         --create --if-not-exists
         --topic loms.order-events
         --replication-factor 1 --partitions 2
@@ -155,29 +160,25 @@ services:
     image: provectuslabs/kafka-ui:latest
     environment:
       KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
     ports:
       - "8085:8080"
     depends_on:
       kafka:
         condition: service_healthy
 
-#  notifier-1: &notifier
-#    build:
-#      context: ./notifier
-#      dockerfile: Dockerfile
-#    environment:
-#      - KAFKA_BROKERS=kafka:9092
-#      - KAFKA_GROUP_ID=notifier-group
-#      - KAFKA_TOPIC=loms.order-events
-#    depends_on:
-#      kafka-init:
-#        condition: service_completed_successfully
-#
-#  notifier-2:
-#    <<: *notifier
-#  notifier-3:
-#    <<: *notifier
+  notifier-1: &notifier
+    build:
+      context: ./notifier
+      dockerfile: Dockerfile
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  notifier-2:
+    <<: *notifier
+  notifier-3:
+    <<: *notifier
 
 volumes:
   prometheus_data: {}
