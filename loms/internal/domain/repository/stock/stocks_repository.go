@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"route256/loms/internal/domain/repository"
 	"route256/loms/internal/infra/logger"
 	"sync"
@@ -17,21 +17,21 @@ var embeddedFS embed.FS
 
 type StocksRepository struct {
 	mu   sync.RWMutex
-	data map[int64]dao.Stock // stockID -> Stock
+	data map[int64]model.Stock // stockID -> Stock
 }
 
 func newStocksRepository() *StocksRepository {
 	return &StocksRepository{
-		data: make(map[int64]dao.Stock),
+		data: make(map[int64]model.Stock),
 	}
 }
 
 func (repo *StocksRepository) loadFromReader(rd io.Reader) error {
-	var stocks []dao.Stock
+	var stocks []model.Stock
 	if err := json.NewDecoder(rd).Decode(&stocks); err != nil {
 		return fmt.Errorf("decode stocks: %w", err)
 	}
-	repo.data = make(map[int64]dao.Stock, len(stocks))
+	repo.data = make(map[int64]model.Stock, len(stocks))
 	for _, s := range stocks {
 		repo.data[s.SkuID] = s
 	}
@@ -52,19 +52,19 @@ func NewStocksRepository() (*StocksRepository, error) {
 	return r, nil
 }
 
-func (repo *StocksRepository) GetByID(_ context.Context, id int64) (dao.Stock, error) {
+func (repo *StocksRepository) GetByID(_ context.Context, id int64) (model.Stock, error) {
 	repo.mu.RLock()
 	defer repo.mu.RUnlock()
 
 	stock, ok := repo.data[id]
 	if !ok {
 		logger.Infow("Stock with id %d not found", id)
-		return dao.Stock{}, repository.ErrNotFound
+		return model.Stock{}, repository.ErrNotFound
 	}
 	return stock, nil
 }
 
-func (repo *StocksRepository) Update(ctx context.Context, newStock dao.Stock) error {
+func (repo *StocksRepository) Update(ctx context.Context, newStock model.Stock) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 
@@ -77,7 +77,7 @@ func (repo *StocksRepository) Update(ctx context.Context, newStock dao.Stock) er
 	return nil
 }
 
-func (repo *StocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
+func (repo *StocksRepository) Reserve(ctx context.Context, items []model.Item) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 
@@ -102,7 +102,7 @@ func (repo *StocksRepository) Reserve(ctx context.Context, items []dao.Item) err
 	return nil
 }
 
-func (repo *StocksRepository) Apply(_ context.Context, items []dao.Item) error {
+func (repo *StocksRepository) Apply(_ context.Context, items []model.Item) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 
@@ -119,7 +119,7 @@ func (repo *StocksRepository) Apply(_ context.Context, items []dao.Item) error {
 	return nil
 }
 
-func (repo *StocksRepository) Cancel(_ context.Context, items []dao.Item) error {
+func (repo *StocksRepository) Cancel(_ context.Context, items []model.Item) error {
 	repo.mu.Lock()
 	defer repo.mu.Unlock()
 

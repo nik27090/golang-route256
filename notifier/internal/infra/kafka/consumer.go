@@ -3,19 +3,14 @@ package kafka
 import (
 	"context"
 	"encoding/json"
+	"route256/notifier/internal/infra/kafka/message"
 	"route256/notifier/internal/infra/logger"
 	"time"
 
 	"github.com/IBM/sarama"
 )
 
-type OrderEvent struct {
-	OrderID int64     `json:"order_id"`
-	Status  string    `json:"status"`
-	Moment  time.Time `json:"moment"`
-}
-
-type Handler func(ctx context.Context, ev OrderEvent) error
+type Handler func(ctx context.Context, ev message.OrderEvent) error
 
 type Consumer struct {
 	group  sarama.ConsumerGroup
@@ -73,7 +68,7 @@ func (g *groupHandler) Cleanup(_ sarama.ConsumerGroupSession) error {
 
 func (g *groupHandler) ConsumeClaim(sess sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
 	for msg := range claim.Messages() {
-		var ev OrderEvent
+		var ev message.OrderEvent
 		if err := json.Unmarshal(msg.Value, &ev); err != nil {
 			logger.Errorw("bad message json", "err", err, "value", string(msg.Value))
 			sess.MarkMessage(msg, "bad json")

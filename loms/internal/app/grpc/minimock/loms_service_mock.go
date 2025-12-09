@@ -6,7 +6,7 @@ package grpc_test
 
 import (
 	"context"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"sync"
 	mm_atomic "sync/atomic"
 	mm_time "time"
@@ -25,13 +25,13 @@ type LomsServiceMock struct {
 	beforeCancelOrderCounter uint64
 	CancelOrderMock          mLomsServiceMockCancelOrder
 
-	funcCreateOrder          func(ctx context.Context, userID int64, items []dao.Item) (i1 int64, err error)
-	inspectFuncCreateOrder   func(ctx context.Context, userID int64, items []dao.Item)
+	funcCreateOrder          func(ctx context.Context, userID int64, items []model.Item) (i1 int64, err error)
+	inspectFuncCreateOrder   func(ctx context.Context, userID int64, items []model.Item)
 	afterCreateOrderCounter  uint64
 	beforeCreateOrderCounter uint64
 	CreateOrderMock          mLomsServiceMockCreateOrder
 
-	funcGetOrderInfo          func(ctx context.Context, orderID int64) (o1 dao.Order, err error)
+	funcGetOrderInfo          func(ctx context.Context, orderID int64) (o1 model.Order, err error)
 	inspectFuncGetOrderInfo   func(ctx context.Context, orderID int64)
 	afterGetOrderInfoCounter  uint64
 	beforeGetOrderInfoCounter uint64
@@ -406,14 +406,14 @@ type LomsServiceMockCreateOrderExpectation struct {
 type LomsServiceMockCreateOrderParams struct {
 	ctx    context.Context
 	userID int64
-	items  []dao.Item
+	items  []model.Item
 }
 
 // LomsServiceMockCreateOrderParamPtrs contains pointers to parameters of the LomsService.CreateOrder
 type LomsServiceMockCreateOrderParamPtrs struct {
 	ctx    *context.Context
 	userID *int64
-	items  *[]dao.Item
+	items  *[]model.Item
 }
 
 // LomsServiceMockCreateOrderResults contains results of the LomsService.CreateOrder
@@ -423,7 +423,7 @@ type LomsServiceMockCreateOrderResults struct {
 }
 
 // Expect sets up expected params for LomsService.CreateOrder
-func (mmCreateOrder *mLomsServiceMockCreateOrder) Expect(ctx context.Context, userID int64, items []dao.Item) *mLomsServiceMockCreateOrder {
+func (mmCreateOrder *mLomsServiceMockCreateOrder) Expect(ctx context.Context, userID int64, items []model.Item) *mLomsServiceMockCreateOrder {
 	if mmCreateOrder.mock.funcCreateOrder != nil {
 		mmCreateOrder.mock.t.Fatalf("LomsServiceMock.CreateOrder mock is already set by Set")
 	}
@@ -491,7 +491,7 @@ func (mmCreateOrder *mLomsServiceMockCreateOrder) ExpectUserIDParam2(userID int6
 }
 
 // ExpectItemsParam3 sets up expected param items for LomsService.CreateOrder
-func (mmCreateOrder *mLomsServiceMockCreateOrder) ExpectItemsParam3(items []dao.Item) *mLomsServiceMockCreateOrder {
+func (mmCreateOrder *mLomsServiceMockCreateOrder) ExpectItemsParam3(items []model.Item) *mLomsServiceMockCreateOrder {
 	if mmCreateOrder.mock.funcCreateOrder != nil {
 		mmCreateOrder.mock.t.Fatalf("LomsServiceMock.CreateOrder mock is already set by Set")
 	}
@@ -513,7 +513,7 @@ func (mmCreateOrder *mLomsServiceMockCreateOrder) ExpectItemsParam3(items []dao.
 }
 
 // Inspect accepts an inspector function that has same arguments as the LomsService.CreateOrder
-func (mmCreateOrder *mLomsServiceMockCreateOrder) Inspect(f func(ctx context.Context, userID int64, items []dao.Item)) *mLomsServiceMockCreateOrder {
+func (mmCreateOrder *mLomsServiceMockCreateOrder) Inspect(f func(ctx context.Context, userID int64, items []model.Item)) *mLomsServiceMockCreateOrder {
 	if mmCreateOrder.mock.inspectFuncCreateOrder != nil {
 		mmCreateOrder.mock.t.Fatalf("Inspect function is already set for LomsServiceMock.CreateOrder")
 	}
@@ -537,7 +537,7 @@ func (mmCreateOrder *mLomsServiceMockCreateOrder) Return(i1 int64, err error) *L
 }
 
 // Set uses given function f to mock the LomsService.CreateOrder method
-func (mmCreateOrder *mLomsServiceMockCreateOrder) Set(f func(ctx context.Context, userID int64, items []dao.Item) (i1 int64, err error)) *LomsServiceMock {
+func (mmCreateOrder *mLomsServiceMockCreateOrder) Set(f func(ctx context.Context, userID int64, items []model.Item) (i1 int64, err error)) *LomsServiceMock {
 	if mmCreateOrder.defaultExpectation != nil {
 		mmCreateOrder.mock.t.Fatalf("Default expectation is already set for the LomsService.CreateOrder method")
 	}
@@ -552,7 +552,7 @@ func (mmCreateOrder *mLomsServiceMockCreateOrder) Set(f func(ctx context.Context
 
 // When sets expectation for the LomsService.CreateOrder which will trigger the result defined by the following
 // Then helper
-func (mmCreateOrder *mLomsServiceMockCreateOrder) When(ctx context.Context, userID int64, items []dao.Item) *LomsServiceMockCreateOrderExpectation {
+func (mmCreateOrder *mLomsServiceMockCreateOrder) When(ctx context.Context, userID int64, items []model.Item) *LomsServiceMockCreateOrderExpectation {
 	if mmCreateOrder.mock.funcCreateOrder != nil {
 		mmCreateOrder.mock.t.Fatalf("LomsServiceMock.CreateOrder mock is already set by Set")
 	}
@@ -592,7 +592,7 @@ func (mmCreateOrder *mLomsServiceMockCreateOrder) invocationsDone() bool {
 }
 
 // CreateOrder implements grpc.LomsService
-func (mmCreateOrder *LomsServiceMock) CreateOrder(ctx context.Context, userID int64, items []dao.Item) (i1 int64, err error) {
+func (mmCreateOrder *LomsServiceMock) CreateOrder(ctx context.Context, userID int64, items []model.Item) (i1 int64, err error) {
 	mm_atomic.AddUint64(&mmCreateOrder.beforeCreateOrderCounter, 1)
 	defer mm_atomic.AddUint64(&mmCreateOrder.afterCreateOrderCounter, 1)
 
@@ -749,7 +749,7 @@ type LomsServiceMockGetOrderInfoParamPtrs struct {
 
 // LomsServiceMockGetOrderInfoResults contains results of the LomsService.GetOrderInfo
 type LomsServiceMockGetOrderInfoResults struct {
-	o1  dao.Order
+	o1  model.Order
 	err error
 }
 
@@ -833,7 +833,7 @@ func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Inspect(f func(ctx context.C
 }
 
 // Return sets up results that will be returned by LomsService.GetOrderInfo
-func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Return(o1 dao.Order, err error) *LomsServiceMock {
+func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Return(o1 model.Order, err error) *LomsServiceMock {
 	if mmGetOrderInfo.mock.funcGetOrderInfo != nil {
 		mmGetOrderInfo.mock.t.Fatalf("LomsServiceMock.GetOrderInfo mock is already set by Set")
 	}
@@ -846,7 +846,7 @@ func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Return(o1 dao.Order, err err
 }
 
 // Set uses given function f to mock the LomsService.GetOrderInfo method
-func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Set(f func(ctx context.Context, orderID int64) (o1 dao.Order, err error)) *LomsServiceMock {
+func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) Set(f func(ctx context.Context, orderID int64) (o1 model.Order, err error)) *LomsServiceMock {
 	if mmGetOrderInfo.defaultExpectation != nil {
 		mmGetOrderInfo.mock.t.Fatalf("Default expectation is already set for the LomsService.GetOrderInfo method")
 	}
@@ -875,7 +875,7 @@ func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) When(ctx context.Context, or
 }
 
 // Then sets up LomsService.GetOrderInfo return parameters for the expectation previously defined by the When method
-func (e *LomsServiceMockGetOrderInfoExpectation) Then(o1 dao.Order, err error) *LomsServiceMock {
+func (e *LomsServiceMockGetOrderInfoExpectation) Then(o1 model.Order, err error) *LomsServiceMock {
 	e.results = &LomsServiceMockGetOrderInfoResults{o1, err}
 	return e.mock
 }
@@ -901,7 +901,7 @@ func (mmGetOrderInfo *mLomsServiceMockGetOrderInfo) invocationsDone() bool {
 }
 
 // GetOrderInfo implements grpc.LomsService
-func (mmGetOrderInfo *LomsServiceMock) GetOrderInfo(ctx context.Context, orderID int64) (o1 dao.Order, err error) {
+func (mmGetOrderInfo *LomsServiceMock) GetOrderInfo(ctx context.Context, orderID int64) (o1 model.Order, err error) {
 	mm_atomic.AddUint64(&mmGetOrderInfo.beforeGetOrderInfoCounter, 1)
 	defer mm_atomic.AddUint64(&mmGetOrderInfo.afterGetOrderInfoCounter, 1)
 

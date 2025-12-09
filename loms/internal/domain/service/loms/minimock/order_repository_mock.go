@@ -6,7 +6,7 @@ package loms_service_test
 
 import (
 	"context"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"sync"
 	mm_atomic "sync/atomic"
 	mm_time "time"
@@ -19,26 +19,26 @@ type OrderRepositoryMock struct {
 	t          minimock.Tester
 	finishOnce sync.Once
 
-	funcGet          func(ctx context.Context, id int64) (o1 dao.Order, err error)
+	funcGet          func(ctx context.Context, id int64) (o1 model.Order, err error)
 	inspectFuncGet   func(ctx context.Context, id int64)
 	afterGetCounter  uint64
 	beforeGetCounter uint64
 	GetMock          mOrderRepositoryMockGet
 
-	funcGetForUpdate          func(ctx context.Context, id int64) (o1 dao.Order, err error)
+	funcGetForUpdate          func(ctx context.Context, id int64) (o1 model.Order, err error)
 	inspectFuncGetForUpdate   func(ctx context.Context, id int64)
 	afterGetForUpdateCounter  uint64
 	beforeGetForUpdateCounter uint64
 	GetForUpdateMock          mOrderRepositoryMockGetForUpdate
 
-	funcInsert          func(ctx context.Context, order dao.Order) (o1 dao.Order, err error)
-	inspectFuncInsert   func(ctx context.Context, order dao.Order)
+	funcInsert          func(ctx context.Context, order model.Order) (o1 model.Order, err error)
+	inspectFuncInsert   func(ctx context.Context, order model.Order)
 	afterInsertCounter  uint64
 	beforeInsertCounter uint64
 	InsertMock          mOrderRepositoryMockInsert
 
-	funcUpdateStatusByID          func(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (o1 dao.Order, err error)
-	inspectFuncUpdateStatusByID   func(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus)
+	funcUpdateStatusByID          func(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus) (o1 model.Order, err error)
+	inspectFuncUpdateStatusByID   func(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus)
 	afterUpdateStatusByIDCounter  uint64
 	beforeUpdateStatusByIDCounter uint64
 	UpdateStatusByIDMock          mOrderRepositoryMockUpdateStatusByID
@@ -103,7 +103,7 @@ type OrderRepositoryMockGetParamPtrs struct {
 
 // OrderRepositoryMockGetResults contains results of the OrderRepository.Get
 type OrderRepositoryMockGetResults struct {
-	o1  dao.Order
+	o1  model.Order
 	err error
 }
 
@@ -187,7 +187,7 @@ func (mmGet *mOrderRepositoryMockGet) Inspect(f func(ctx context.Context, id int
 }
 
 // Return sets up results that will be returned by OrderRepository.Get
-func (mmGet *mOrderRepositoryMockGet) Return(o1 dao.Order, err error) *OrderRepositoryMock {
+func (mmGet *mOrderRepositoryMockGet) Return(o1 model.Order, err error) *OrderRepositoryMock {
 	if mmGet.mock.funcGet != nil {
 		mmGet.mock.t.Fatalf("OrderRepositoryMock.Get mock is already set by Set")
 	}
@@ -200,7 +200,7 @@ func (mmGet *mOrderRepositoryMockGet) Return(o1 dao.Order, err error) *OrderRepo
 }
 
 // Set uses given function f to mock the OrderRepository.Get method
-func (mmGet *mOrderRepositoryMockGet) Set(f func(ctx context.Context, id int64) (o1 dao.Order, err error)) *OrderRepositoryMock {
+func (mmGet *mOrderRepositoryMockGet) Set(f func(ctx context.Context, id int64) (o1 model.Order, err error)) *OrderRepositoryMock {
 	if mmGet.defaultExpectation != nil {
 		mmGet.mock.t.Fatalf("Default expectation is already set for the OrderRepository.Get method")
 	}
@@ -229,7 +229,7 @@ func (mmGet *mOrderRepositoryMockGet) When(ctx context.Context, id int64) *Order
 }
 
 // Then sets up OrderRepository.Get return parameters for the expectation previously defined by the When method
-func (e *OrderRepositoryMockGetExpectation) Then(o1 dao.Order, err error) *OrderRepositoryMock {
+func (e *OrderRepositoryMockGetExpectation) Then(o1 model.Order, err error) *OrderRepositoryMock {
 	e.results = &OrderRepositoryMockGetResults{o1, err}
 	return e.mock
 }
@@ -255,7 +255,7 @@ func (mmGet *mOrderRepositoryMockGet) invocationsDone() bool {
 }
 
 // Get implements loms_service.OrderRepository
-func (mmGet *OrderRepositoryMock) Get(ctx context.Context, id int64) (o1 dao.Order, err error) {
+func (mmGet *OrderRepositoryMock) Get(ctx context.Context, id int64) (o1 model.Order, err error) {
 	mm_atomic.AddUint64(&mmGet.beforeGetCounter, 1)
 	defer mm_atomic.AddUint64(&mmGet.afterGetCounter, 1)
 
@@ -408,7 +408,7 @@ type OrderRepositoryMockGetForUpdateParamPtrs struct {
 
 // OrderRepositoryMockGetForUpdateResults contains results of the OrderRepository.GetForUpdate
 type OrderRepositoryMockGetForUpdateResults struct {
-	o1  dao.Order
+	o1  model.Order
 	err error
 }
 
@@ -492,7 +492,7 @@ func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Inspect(f func(ctx conte
 }
 
 // Return sets up results that will be returned by OrderRepository.GetForUpdate
-func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Return(o1 dao.Order, err error) *OrderRepositoryMock {
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Return(o1 model.Order, err error) *OrderRepositoryMock {
 	if mmGetForUpdate.mock.funcGetForUpdate != nil {
 		mmGetForUpdate.mock.t.Fatalf("OrderRepositoryMock.GetForUpdate mock is already set by Set")
 	}
@@ -505,7 +505,7 @@ func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Return(o1 dao.Order, err
 }
 
 // Set uses given function f to mock the OrderRepository.GetForUpdate method
-func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Set(f func(ctx context.Context, id int64) (o1 dao.Order, err error)) *OrderRepositoryMock {
+func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) Set(f func(ctx context.Context, id int64) (o1 model.Order, err error)) *OrderRepositoryMock {
 	if mmGetForUpdate.defaultExpectation != nil {
 		mmGetForUpdate.mock.t.Fatalf("Default expectation is already set for the OrderRepository.GetForUpdate method")
 	}
@@ -534,7 +534,7 @@ func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) When(ctx context.Context
 }
 
 // Then sets up OrderRepository.GetForUpdate return parameters for the expectation previously defined by the When method
-func (e *OrderRepositoryMockGetForUpdateExpectation) Then(o1 dao.Order, err error) *OrderRepositoryMock {
+func (e *OrderRepositoryMockGetForUpdateExpectation) Then(o1 model.Order, err error) *OrderRepositoryMock {
 	e.results = &OrderRepositoryMockGetForUpdateResults{o1, err}
 	return e.mock
 }
@@ -560,7 +560,7 @@ func (mmGetForUpdate *mOrderRepositoryMockGetForUpdate) invocationsDone() bool {
 }
 
 // GetForUpdate implements loms_service.OrderRepository
-func (mmGetForUpdate *OrderRepositoryMock) GetForUpdate(ctx context.Context, id int64) (o1 dao.Order, err error) {
+func (mmGetForUpdate *OrderRepositoryMock) GetForUpdate(ctx context.Context, id int64) (o1 model.Order, err error) {
 	mm_atomic.AddUint64(&mmGetForUpdate.beforeGetForUpdateCounter, 1)
 	defer mm_atomic.AddUint64(&mmGetForUpdate.afterGetForUpdateCounter, 1)
 
@@ -702,23 +702,23 @@ type OrderRepositoryMockInsertExpectation struct {
 // OrderRepositoryMockInsertParams contains parameters of the OrderRepository.Insert
 type OrderRepositoryMockInsertParams struct {
 	ctx   context.Context
-	order dao.Order
+	order model.Order
 }
 
 // OrderRepositoryMockInsertParamPtrs contains pointers to parameters of the OrderRepository.Insert
 type OrderRepositoryMockInsertParamPtrs struct {
 	ctx   *context.Context
-	order *dao.Order
+	order *model.Order
 }
 
 // OrderRepositoryMockInsertResults contains results of the OrderRepository.Insert
 type OrderRepositoryMockInsertResults struct {
-	o1  dao.Order
+	o1  model.Order
 	err error
 }
 
 // Expect sets up expected params for OrderRepository.Insert
-func (mmInsert *mOrderRepositoryMockInsert) Expect(ctx context.Context, order dao.Order) *mOrderRepositoryMockInsert {
+func (mmInsert *mOrderRepositoryMockInsert) Expect(ctx context.Context, order model.Order) *mOrderRepositoryMockInsert {
 	if mmInsert.mock.funcInsert != nil {
 		mmInsert.mock.t.Fatalf("OrderRepositoryMock.Insert mock is already set by Set")
 	}
@@ -764,7 +764,7 @@ func (mmInsert *mOrderRepositoryMockInsert) ExpectCtxParam1(ctx context.Context)
 }
 
 // ExpectOrderParam2 sets up expected param order for OrderRepository.Insert
-func (mmInsert *mOrderRepositoryMockInsert) ExpectOrderParam2(order dao.Order) *mOrderRepositoryMockInsert {
+func (mmInsert *mOrderRepositoryMockInsert) ExpectOrderParam2(order model.Order) *mOrderRepositoryMockInsert {
 	if mmInsert.mock.funcInsert != nil {
 		mmInsert.mock.t.Fatalf("OrderRepositoryMock.Insert mock is already set by Set")
 	}
@@ -786,7 +786,7 @@ func (mmInsert *mOrderRepositoryMockInsert) ExpectOrderParam2(order dao.Order) *
 }
 
 // Inspect accepts an inspector function that has same arguments as the OrderRepository.Insert
-func (mmInsert *mOrderRepositoryMockInsert) Inspect(f func(ctx context.Context, order dao.Order)) *mOrderRepositoryMockInsert {
+func (mmInsert *mOrderRepositoryMockInsert) Inspect(f func(ctx context.Context, order model.Order)) *mOrderRepositoryMockInsert {
 	if mmInsert.mock.inspectFuncInsert != nil {
 		mmInsert.mock.t.Fatalf("Inspect function is already set for OrderRepositoryMock.Insert")
 	}
@@ -797,7 +797,7 @@ func (mmInsert *mOrderRepositoryMockInsert) Inspect(f func(ctx context.Context, 
 }
 
 // Return sets up results that will be returned by OrderRepository.Insert
-func (mmInsert *mOrderRepositoryMockInsert) Return(o1 dao.Order, err error) *OrderRepositoryMock {
+func (mmInsert *mOrderRepositoryMockInsert) Return(o1 model.Order, err error) *OrderRepositoryMock {
 	if mmInsert.mock.funcInsert != nil {
 		mmInsert.mock.t.Fatalf("OrderRepositoryMock.Insert mock is already set by Set")
 	}
@@ -810,7 +810,7 @@ func (mmInsert *mOrderRepositoryMockInsert) Return(o1 dao.Order, err error) *Ord
 }
 
 // Set uses given function f to mock the OrderRepository.Insert method
-func (mmInsert *mOrderRepositoryMockInsert) Set(f func(ctx context.Context, order dao.Order) (o1 dao.Order, err error)) *OrderRepositoryMock {
+func (mmInsert *mOrderRepositoryMockInsert) Set(f func(ctx context.Context, order model.Order) (o1 model.Order, err error)) *OrderRepositoryMock {
 	if mmInsert.defaultExpectation != nil {
 		mmInsert.mock.t.Fatalf("Default expectation is already set for the OrderRepository.Insert method")
 	}
@@ -825,7 +825,7 @@ func (mmInsert *mOrderRepositoryMockInsert) Set(f func(ctx context.Context, orde
 
 // When sets expectation for the OrderRepository.Insert which will trigger the result defined by the following
 // Then helper
-func (mmInsert *mOrderRepositoryMockInsert) When(ctx context.Context, order dao.Order) *OrderRepositoryMockInsertExpectation {
+func (mmInsert *mOrderRepositoryMockInsert) When(ctx context.Context, order model.Order) *OrderRepositoryMockInsertExpectation {
 	if mmInsert.mock.funcInsert != nil {
 		mmInsert.mock.t.Fatalf("OrderRepositoryMock.Insert mock is already set by Set")
 	}
@@ -839,7 +839,7 @@ func (mmInsert *mOrderRepositoryMockInsert) When(ctx context.Context, order dao.
 }
 
 // Then sets up OrderRepository.Insert return parameters for the expectation previously defined by the When method
-func (e *OrderRepositoryMockInsertExpectation) Then(o1 dao.Order, err error) *OrderRepositoryMock {
+func (e *OrderRepositoryMockInsertExpectation) Then(o1 model.Order, err error) *OrderRepositoryMock {
 	e.results = &OrderRepositoryMockInsertResults{o1, err}
 	return e.mock
 }
@@ -865,7 +865,7 @@ func (mmInsert *mOrderRepositoryMockInsert) invocationsDone() bool {
 }
 
 // Insert implements loms_service.OrderRepository
-func (mmInsert *OrderRepositoryMock) Insert(ctx context.Context, order dao.Order) (o1 dao.Order, err error) {
+func (mmInsert *OrderRepositoryMock) Insert(ctx context.Context, order model.Order) (o1 model.Order, err error) {
 	mm_atomic.AddUint64(&mmInsert.beforeInsertCounter, 1)
 	defer mm_atomic.AddUint64(&mmInsert.afterInsertCounter, 1)
 
@@ -1008,26 +1008,26 @@ type OrderRepositoryMockUpdateStatusByIDExpectation struct {
 type OrderRepositoryMockUpdateStatusByIDParams struct {
 	ctx       context.Context
 	id        int64
-	oldStatus dao.OrderStatus
-	newStatus dao.OrderStatus
+	oldStatus model.OrderStatus
+	newStatus model.OrderStatus
 }
 
 // OrderRepositoryMockUpdateStatusByIDParamPtrs contains pointers to parameters of the OrderRepository.UpdateStatusByID
 type OrderRepositoryMockUpdateStatusByIDParamPtrs struct {
 	ctx       *context.Context
 	id        *int64
-	oldStatus *dao.OrderStatus
-	newStatus *dao.OrderStatus
+	oldStatus *model.OrderStatus
+	newStatus *model.OrderStatus
 }
 
 // OrderRepositoryMockUpdateStatusByIDResults contains results of the OrderRepository.UpdateStatusByID
 type OrderRepositoryMockUpdateStatusByIDResults struct {
-	o1  dao.Order
+	o1  model.Order
 	err error
 }
 
 // Expect sets up expected params for OrderRepository.UpdateStatusByID
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Expect(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Expect(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
 	if mmUpdateStatusByID.mock.funcUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("OrderRepositoryMock.UpdateStatusByID mock is already set by Set")
 	}
@@ -1095,7 +1095,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectIdParam2(i
 }
 
 // ExpectOldStatusParam3 sets up expected param oldStatus for OrderRepository.UpdateStatusByID
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectOldStatusParam3(oldStatus dao.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectOldStatusParam3(oldStatus model.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
 	if mmUpdateStatusByID.mock.funcUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("OrderRepositoryMock.UpdateStatusByID mock is already set by Set")
 	}
@@ -1117,7 +1117,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectOldStatusP
 }
 
 // ExpectNewStatusParam4 sets up expected param newStatus for OrderRepository.UpdateStatusByID
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectNewStatusParam4(newStatus dao.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectNewStatusParam4(newStatus model.OrderStatus) *mOrderRepositoryMockUpdateStatusByID {
 	if mmUpdateStatusByID.mock.funcUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("OrderRepositoryMock.UpdateStatusByID mock is already set by Set")
 	}
@@ -1139,7 +1139,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) ExpectNewStatusP
 }
 
 // Inspect accepts an inspector function that has same arguments as the OrderRepository.UpdateStatusByID
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Inspect(f func(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus)) *mOrderRepositoryMockUpdateStatusByID {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Inspect(f func(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus)) *mOrderRepositoryMockUpdateStatusByID {
 	if mmUpdateStatusByID.mock.inspectFuncUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("Inspect function is already set for OrderRepositoryMock.UpdateStatusByID")
 	}
@@ -1150,7 +1150,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Inspect(f func(c
 }
 
 // Return sets up results that will be returned by OrderRepository.UpdateStatusByID
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Return(o1 dao.Order, err error) *OrderRepositoryMock {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Return(o1 model.Order, err error) *OrderRepositoryMock {
 	if mmUpdateStatusByID.mock.funcUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("OrderRepositoryMock.UpdateStatusByID mock is already set by Set")
 	}
@@ -1163,7 +1163,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Return(o1 dao.Or
 }
 
 // Set uses given function f to mock the OrderRepository.UpdateStatusByID method
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Set(f func(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (o1 dao.Order, err error)) *OrderRepositoryMock {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Set(f func(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus) (o1 model.Order, err error)) *OrderRepositoryMock {
 	if mmUpdateStatusByID.defaultExpectation != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("Default expectation is already set for the OrderRepository.UpdateStatusByID method")
 	}
@@ -1178,7 +1178,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) Set(f func(ctx c
 
 // When sets expectation for the OrderRepository.UpdateStatusByID which will trigger the result defined by the following
 // Then helper
-func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) When(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) *OrderRepositoryMockUpdateStatusByIDExpectation {
+func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) When(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus) *OrderRepositoryMockUpdateStatusByIDExpectation {
 	if mmUpdateStatusByID.mock.funcUpdateStatusByID != nil {
 		mmUpdateStatusByID.mock.t.Fatalf("OrderRepositoryMock.UpdateStatusByID mock is already set by Set")
 	}
@@ -1192,7 +1192,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) When(ctx context
 }
 
 // Then sets up OrderRepository.UpdateStatusByID return parameters for the expectation previously defined by the When method
-func (e *OrderRepositoryMockUpdateStatusByIDExpectation) Then(o1 dao.Order, err error) *OrderRepositoryMock {
+func (e *OrderRepositoryMockUpdateStatusByIDExpectation) Then(o1 model.Order, err error) *OrderRepositoryMock {
 	e.results = &OrderRepositoryMockUpdateStatusByIDResults{o1, err}
 	return e.mock
 }
@@ -1218,7 +1218,7 @@ func (mmUpdateStatusByID *mOrderRepositoryMockUpdateStatusByID) invocationsDone(
 }
 
 // UpdateStatusByID implements loms_service.OrderRepository
-func (mmUpdateStatusByID *OrderRepositoryMock) UpdateStatusByID(ctx context.Context, id int64, oldStatus dao.OrderStatus, newStatus dao.OrderStatus) (o1 dao.Order, err error) {
+func (mmUpdateStatusByID *OrderRepositoryMock) UpdateStatusByID(ctx context.Context, id int64, oldStatus model.OrderStatus, newStatus model.OrderStatus) (o1 model.Order, err error) {
 	mm_atomic.AddUint64(&mmUpdateStatusByID.beforeUpdateStatusByIDCounter, 1)
 	defer mm_atomic.AddUint64(&mmUpdateStatusByID.afterUpdateStatusByIDCounter, 1)
 

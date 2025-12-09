@@ -3,7 +3,7 @@ package stock_repository
 import (
 	"context"
 	"errors"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"route256/loms/internal/domain/repository"
 	postgres "route256/loms/internal/infra/db"
 	dbgen "route256/loms/internal/infra/db/gen"
@@ -29,7 +29,7 @@ func NewPostgresStocksRepository(master, replica *pgxpool.Pool, tracer tracing.T
 	}
 }
 
-func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
+func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (model.Stock, error) {
 	ctx, span := r.t.Start(ctx, "psql_GetStockByID")
 	defer span.End()
 
@@ -39,18 +39,18 @@ func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.S
 	s, err := r.q.GetStock(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return dao.Stock{}, repository.ErrNotFound
+			return model.Stock{}, repository.ErrNotFound
 		}
-		return dao.Stock{}, err
+		return model.Stock{}, err
 	}
-	return dao.Stock{
+	return model.Stock{
 		SkuID:         s.SkuID,
 		TotalCount:    uint32(s.TotalCount),
 		ReservedCount: uint32(s.ReservedCount),
 	}, nil
 }
 
-func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) error {
+func (r *PostgresStocksRepository) Update(ctx context.Context, st model.Stock) error {
 	ctx, span := r.t.Start(ctx, "psql_UpdateStock")
 	defer span.End()
 
@@ -62,7 +62,7 @@ func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) err
 	})
 }
 
-func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
+func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []model.Item) error {
 	ctx, span := r.t.Start(ctx, "psql_ReserveStock")
 	defer span.End()
 
@@ -99,7 +99,7 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 	})
 }
 
-func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) error {
+func (r *PostgresStocksRepository) Apply(ctx context.Context, items []model.Item) error {
 	ctx, span := r.t.Start(ctx, "psql_ApplyReserveStock")
 	defer span.End()
 
@@ -122,7 +122,7 @@ func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) 
 	})
 }
 
-func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item) error {
+func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []model.Item) error {
 	ctx, span := r.t.Start(ctx, "psql_CancelReserveStock")
 	defer span.End()
 

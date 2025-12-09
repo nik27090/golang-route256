@@ -6,7 +6,7 @@ package loms_service_test
 
 import (
 	"context"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"sync"
 	mm_atomic "sync/atomic"
 	mm_time "time"
@@ -19,32 +19,32 @@ type StocksRepositoryMock struct {
 	t          minimock.Tester
 	finishOnce sync.Once
 
-	funcApply          func(ctx context.Context, items []dao.Item) (err error)
-	inspectFuncApply   func(ctx context.Context, items []dao.Item)
+	funcApply          func(ctx context.Context, items []model.Item) (err error)
+	inspectFuncApply   func(ctx context.Context, items []model.Item)
 	afterApplyCounter  uint64
 	beforeApplyCounter uint64
 	ApplyMock          mStocksRepositoryMockApply
 
-	funcCancel          func(ctx context.Context, items []dao.Item) (err error)
-	inspectFuncCancel   func(ctx context.Context, items []dao.Item)
+	funcCancel          func(ctx context.Context, items []model.Item) (err error)
+	inspectFuncCancel   func(ctx context.Context, items []model.Item)
 	afterCancelCounter  uint64
 	beforeCancelCounter uint64
 	CancelMock          mStocksRepositoryMockCancel
 
-	funcGetByID          func(ctx context.Context, id int64) (s1 dao.Stock, err error)
+	funcGetByID          func(ctx context.Context, id int64) (s1 model.Stock, err error)
 	inspectFuncGetByID   func(ctx context.Context, id int64)
 	afterGetByIDCounter  uint64
 	beforeGetByIDCounter uint64
 	GetByIDMock          mStocksRepositoryMockGetByID
 
-	funcReserve          func(ctx context.Context, items []dao.Item) (err error)
-	inspectFuncReserve   func(ctx context.Context, items []dao.Item)
+	funcReserve          func(ctx context.Context, items []model.Item) (err error)
+	inspectFuncReserve   func(ctx context.Context, items []model.Item)
 	afterReserveCounter  uint64
 	beforeReserveCounter uint64
 	ReserveMock          mStocksRepositoryMockReserve
 
-	funcUpdate          func(ctx context.Context, stock dao.Stock) (err error)
-	inspectFuncUpdate   func(ctx context.Context, stock dao.Stock)
+	funcUpdate          func(ctx context.Context, stock model.Stock) (err error)
+	inspectFuncUpdate   func(ctx context.Context, stock model.Stock)
 	afterUpdateCounter  uint64
 	beforeUpdateCounter uint64
 	UpdateMock          mStocksRepositoryMockUpdate
@@ -101,13 +101,13 @@ type StocksRepositoryMockApplyExpectation struct {
 // StocksRepositoryMockApplyParams contains parameters of the StocksRepository.Apply
 type StocksRepositoryMockApplyParams struct {
 	ctx   context.Context
-	items []dao.Item
+	items []model.Item
 }
 
 // StocksRepositoryMockApplyParamPtrs contains pointers to parameters of the StocksRepository.Apply
 type StocksRepositoryMockApplyParamPtrs struct {
 	ctx   *context.Context
-	items *[]dao.Item
+	items *[]model.Item
 }
 
 // StocksRepositoryMockApplyResults contains results of the StocksRepository.Apply
@@ -116,7 +116,7 @@ type StocksRepositoryMockApplyResults struct {
 }
 
 // Expect sets up expected params for StocksRepository.Apply
-func (mmApply *mStocksRepositoryMockApply) Expect(ctx context.Context, items []dao.Item) *mStocksRepositoryMockApply {
+func (mmApply *mStocksRepositoryMockApply) Expect(ctx context.Context, items []model.Item) *mStocksRepositoryMockApply {
 	if mmApply.mock.funcApply != nil {
 		mmApply.mock.t.Fatalf("StocksRepositoryMock.Apply mock is already set by Set")
 	}
@@ -162,7 +162,7 @@ func (mmApply *mStocksRepositoryMockApply) ExpectCtxParam1(ctx context.Context) 
 }
 
 // ExpectItemsParam2 sets up expected param items for StocksRepository.Apply
-func (mmApply *mStocksRepositoryMockApply) ExpectItemsParam2(items []dao.Item) *mStocksRepositoryMockApply {
+func (mmApply *mStocksRepositoryMockApply) ExpectItemsParam2(items []model.Item) *mStocksRepositoryMockApply {
 	if mmApply.mock.funcApply != nil {
 		mmApply.mock.t.Fatalf("StocksRepositoryMock.Apply mock is already set by Set")
 	}
@@ -184,7 +184,7 @@ func (mmApply *mStocksRepositoryMockApply) ExpectItemsParam2(items []dao.Item) *
 }
 
 // Inspect accepts an inspector function that has same arguments as the StocksRepository.Apply
-func (mmApply *mStocksRepositoryMockApply) Inspect(f func(ctx context.Context, items []dao.Item)) *mStocksRepositoryMockApply {
+func (mmApply *mStocksRepositoryMockApply) Inspect(f func(ctx context.Context, items []model.Item)) *mStocksRepositoryMockApply {
 	if mmApply.mock.inspectFuncApply != nil {
 		mmApply.mock.t.Fatalf("Inspect function is already set for StocksRepositoryMock.Apply")
 	}
@@ -208,7 +208,7 @@ func (mmApply *mStocksRepositoryMockApply) Return(err error) *StocksRepositoryMo
 }
 
 // Set uses given function f to mock the StocksRepository.Apply method
-func (mmApply *mStocksRepositoryMockApply) Set(f func(ctx context.Context, items []dao.Item) (err error)) *StocksRepositoryMock {
+func (mmApply *mStocksRepositoryMockApply) Set(f func(ctx context.Context, items []model.Item) (err error)) *StocksRepositoryMock {
 	if mmApply.defaultExpectation != nil {
 		mmApply.mock.t.Fatalf("Default expectation is already set for the StocksRepository.Apply method")
 	}
@@ -223,7 +223,7 @@ func (mmApply *mStocksRepositoryMockApply) Set(f func(ctx context.Context, items
 
 // When sets expectation for the StocksRepository.Apply which will trigger the result defined by the following
 // Then helper
-func (mmApply *mStocksRepositoryMockApply) When(ctx context.Context, items []dao.Item) *StocksRepositoryMockApplyExpectation {
+func (mmApply *mStocksRepositoryMockApply) When(ctx context.Context, items []model.Item) *StocksRepositoryMockApplyExpectation {
 	if mmApply.mock.funcApply != nil {
 		mmApply.mock.t.Fatalf("StocksRepositoryMock.Apply mock is already set by Set")
 	}
@@ -263,7 +263,7 @@ func (mmApply *mStocksRepositoryMockApply) invocationsDone() bool {
 }
 
 // Apply implements loms_service.StocksRepository
-func (mmApply *StocksRepositoryMock) Apply(ctx context.Context, items []dao.Item) (err error) {
+func (mmApply *StocksRepositoryMock) Apply(ctx context.Context, items []model.Item) (err error) {
 	mm_atomic.AddUint64(&mmApply.beforeApplyCounter, 1)
 	defer mm_atomic.AddUint64(&mmApply.afterApplyCounter, 1)
 
@@ -405,13 +405,13 @@ type StocksRepositoryMockCancelExpectation struct {
 // StocksRepositoryMockCancelParams contains parameters of the StocksRepository.Cancel
 type StocksRepositoryMockCancelParams struct {
 	ctx   context.Context
-	items []dao.Item
+	items []model.Item
 }
 
 // StocksRepositoryMockCancelParamPtrs contains pointers to parameters of the StocksRepository.Cancel
 type StocksRepositoryMockCancelParamPtrs struct {
 	ctx   *context.Context
-	items *[]dao.Item
+	items *[]model.Item
 }
 
 // StocksRepositoryMockCancelResults contains results of the StocksRepository.Cancel
@@ -420,7 +420,7 @@ type StocksRepositoryMockCancelResults struct {
 }
 
 // Expect sets up expected params for StocksRepository.Cancel
-func (mmCancel *mStocksRepositoryMockCancel) Expect(ctx context.Context, items []dao.Item) *mStocksRepositoryMockCancel {
+func (mmCancel *mStocksRepositoryMockCancel) Expect(ctx context.Context, items []model.Item) *mStocksRepositoryMockCancel {
 	if mmCancel.mock.funcCancel != nil {
 		mmCancel.mock.t.Fatalf("StocksRepositoryMock.Cancel mock is already set by Set")
 	}
@@ -466,7 +466,7 @@ func (mmCancel *mStocksRepositoryMockCancel) ExpectCtxParam1(ctx context.Context
 }
 
 // ExpectItemsParam2 sets up expected param items for StocksRepository.Cancel
-func (mmCancel *mStocksRepositoryMockCancel) ExpectItemsParam2(items []dao.Item) *mStocksRepositoryMockCancel {
+func (mmCancel *mStocksRepositoryMockCancel) ExpectItemsParam2(items []model.Item) *mStocksRepositoryMockCancel {
 	if mmCancel.mock.funcCancel != nil {
 		mmCancel.mock.t.Fatalf("StocksRepositoryMock.Cancel mock is already set by Set")
 	}
@@ -488,7 +488,7 @@ func (mmCancel *mStocksRepositoryMockCancel) ExpectItemsParam2(items []dao.Item)
 }
 
 // Inspect accepts an inspector function that has same arguments as the StocksRepository.Cancel
-func (mmCancel *mStocksRepositoryMockCancel) Inspect(f func(ctx context.Context, items []dao.Item)) *mStocksRepositoryMockCancel {
+func (mmCancel *mStocksRepositoryMockCancel) Inspect(f func(ctx context.Context, items []model.Item)) *mStocksRepositoryMockCancel {
 	if mmCancel.mock.inspectFuncCancel != nil {
 		mmCancel.mock.t.Fatalf("Inspect function is already set for StocksRepositoryMock.Cancel")
 	}
@@ -512,7 +512,7 @@ func (mmCancel *mStocksRepositoryMockCancel) Return(err error) *StocksRepository
 }
 
 // Set uses given function f to mock the StocksRepository.Cancel method
-func (mmCancel *mStocksRepositoryMockCancel) Set(f func(ctx context.Context, items []dao.Item) (err error)) *StocksRepositoryMock {
+func (mmCancel *mStocksRepositoryMockCancel) Set(f func(ctx context.Context, items []model.Item) (err error)) *StocksRepositoryMock {
 	if mmCancel.defaultExpectation != nil {
 		mmCancel.mock.t.Fatalf("Default expectation is already set for the StocksRepository.Cancel method")
 	}
@@ -527,7 +527,7 @@ func (mmCancel *mStocksRepositoryMockCancel) Set(f func(ctx context.Context, ite
 
 // When sets expectation for the StocksRepository.Cancel which will trigger the result defined by the following
 // Then helper
-func (mmCancel *mStocksRepositoryMockCancel) When(ctx context.Context, items []dao.Item) *StocksRepositoryMockCancelExpectation {
+func (mmCancel *mStocksRepositoryMockCancel) When(ctx context.Context, items []model.Item) *StocksRepositoryMockCancelExpectation {
 	if mmCancel.mock.funcCancel != nil {
 		mmCancel.mock.t.Fatalf("StocksRepositoryMock.Cancel mock is already set by Set")
 	}
@@ -567,7 +567,7 @@ func (mmCancel *mStocksRepositoryMockCancel) invocationsDone() bool {
 }
 
 // Cancel implements loms_service.StocksRepository
-func (mmCancel *StocksRepositoryMock) Cancel(ctx context.Context, items []dao.Item) (err error) {
+func (mmCancel *StocksRepositoryMock) Cancel(ctx context.Context, items []model.Item) (err error) {
 	mm_atomic.AddUint64(&mmCancel.beforeCancelCounter, 1)
 	defer mm_atomic.AddUint64(&mmCancel.afterCancelCounter, 1)
 
@@ -720,7 +720,7 @@ type StocksRepositoryMockGetByIDParamPtrs struct {
 
 // StocksRepositoryMockGetByIDResults contains results of the StocksRepository.GetByID
 type StocksRepositoryMockGetByIDResults struct {
-	s1  dao.Stock
+	s1  model.Stock
 	err error
 }
 
@@ -804,7 +804,7 @@ func (mmGetByID *mStocksRepositoryMockGetByID) Inspect(f func(ctx context.Contex
 }
 
 // Return sets up results that will be returned by StocksRepository.GetByID
-func (mmGetByID *mStocksRepositoryMockGetByID) Return(s1 dao.Stock, err error) *StocksRepositoryMock {
+func (mmGetByID *mStocksRepositoryMockGetByID) Return(s1 model.Stock, err error) *StocksRepositoryMock {
 	if mmGetByID.mock.funcGetByID != nil {
 		mmGetByID.mock.t.Fatalf("StocksRepositoryMock.GetByID mock is already set by Set")
 	}
@@ -817,7 +817,7 @@ func (mmGetByID *mStocksRepositoryMockGetByID) Return(s1 dao.Stock, err error) *
 }
 
 // Set uses given function f to mock the StocksRepository.GetByID method
-func (mmGetByID *mStocksRepositoryMockGetByID) Set(f func(ctx context.Context, id int64) (s1 dao.Stock, err error)) *StocksRepositoryMock {
+func (mmGetByID *mStocksRepositoryMockGetByID) Set(f func(ctx context.Context, id int64) (s1 model.Stock, err error)) *StocksRepositoryMock {
 	if mmGetByID.defaultExpectation != nil {
 		mmGetByID.mock.t.Fatalf("Default expectation is already set for the StocksRepository.GetByID method")
 	}
@@ -846,7 +846,7 @@ func (mmGetByID *mStocksRepositoryMockGetByID) When(ctx context.Context, id int6
 }
 
 // Then sets up StocksRepository.GetByID return parameters for the expectation previously defined by the When method
-func (e *StocksRepositoryMockGetByIDExpectation) Then(s1 dao.Stock, err error) *StocksRepositoryMock {
+func (e *StocksRepositoryMockGetByIDExpectation) Then(s1 model.Stock, err error) *StocksRepositoryMock {
 	e.results = &StocksRepositoryMockGetByIDResults{s1, err}
 	return e.mock
 }
@@ -872,7 +872,7 @@ func (mmGetByID *mStocksRepositoryMockGetByID) invocationsDone() bool {
 }
 
 // GetByID implements loms_service.StocksRepository
-func (mmGetByID *StocksRepositoryMock) GetByID(ctx context.Context, id int64) (s1 dao.Stock, err error) {
+func (mmGetByID *StocksRepositoryMock) GetByID(ctx context.Context, id int64) (s1 model.Stock, err error) {
 	mm_atomic.AddUint64(&mmGetByID.beforeGetByIDCounter, 1)
 	defer mm_atomic.AddUint64(&mmGetByID.afterGetByIDCounter, 1)
 
@@ -1014,13 +1014,13 @@ type StocksRepositoryMockReserveExpectation struct {
 // StocksRepositoryMockReserveParams contains parameters of the StocksRepository.Reserve
 type StocksRepositoryMockReserveParams struct {
 	ctx   context.Context
-	items []dao.Item
+	items []model.Item
 }
 
 // StocksRepositoryMockReserveParamPtrs contains pointers to parameters of the StocksRepository.Reserve
 type StocksRepositoryMockReserveParamPtrs struct {
 	ctx   *context.Context
-	items *[]dao.Item
+	items *[]model.Item
 }
 
 // StocksRepositoryMockReserveResults contains results of the StocksRepository.Reserve
@@ -1029,7 +1029,7 @@ type StocksRepositoryMockReserveResults struct {
 }
 
 // Expect sets up expected params for StocksRepository.Reserve
-func (mmReserve *mStocksRepositoryMockReserve) Expect(ctx context.Context, items []dao.Item) *mStocksRepositoryMockReserve {
+func (mmReserve *mStocksRepositoryMockReserve) Expect(ctx context.Context, items []model.Item) *mStocksRepositoryMockReserve {
 	if mmReserve.mock.funcReserve != nil {
 		mmReserve.mock.t.Fatalf("StocksRepositoryMock.Reserve mock is already set by Set")
 	}
@@ -1075,7 +1075,7 @@ func (mmReserve *mStocksRepositoryMockReserve) ExpectCtxParam1(ctx context.Conte
 }
 
 // ExpectItemsParam2 sets up expected param items for StocksRepository.Reserve
-func (mmReserve *mStocksRepositoryMockReserve) ExpectItemsParam2(items []dao.Item) *mStocksRepositoryMockReserve {
+func (mmReserve *mStocksRepositoryMockReserve) ExpectItemsParam2(items []model.Item) *mStocksRepositoryMockReserve {
 	if mmReserve.mock.funcReserve != nil {
 		mmReserve.mock.t.Fatalf("StocksRepositoryMock.Reserve mock is already set by Set")
 	}
@@ -1097,7 +1097,7 @@ func (mmReserve *mStocksRepositoryMockReserve) ExpectItemsParam2(items []dao.Ite
 }
 
 // Inspect accepts an inspector function that has same arguments as the StocksRepository.Reserve
-func (mmReserve *mStocksRepositoryMockReserve) Inspect(f func(ctx context.Context, items []dao.Item)) *mStocksRepositoryMockReserve {
+func (mmReserve *mStocksRepositoryMockReserve) Inspect(f func(ctx context.Context, items []model.Item)) *mStocksRepositoryMockReserve {
 	if mmReserve.mock.inspectFuncReserve != nil {
 		mmReserve.mock.t.Fatalf("Inspect function is already set for StocksRepositoryMock.Reserve")
 	}
@@ -1121,7 +1121,7 @@ func (mmReserve *mStocksRepositoryMockReserve) Return(err error) *StocksReposito
 }
 
 // Set uses given function f to mock the StocksRepository.Reserve method
-func (mmReserve *mStocksRepositoryMockReserve) Set(f func(ctx context.Context, items []dao.Item) (err error)) *StocksRepositoryMock {
+func (mmReserve *mStocksRepositoryMockReserve) Set(f func(ctx context.Context, items []model.Item) (err error)) *StocksRepositoryMock {
 	if mmReserve.defaultExpectation != nil {
 		mmReserve.mock.t.Fatalf("Default expectation is already set for the StocksRepository.Reserve method")
 	}
@@ -1136,7 +1136,7 @@ func (mmReserve *mStocksRepositoryMockReserve) Set(f func(ctx context.Context, i
 
 // When sets expectation for the StocksRepository.Reserve which will trigger the result defined by the following
 // Then helper
-func (mmReserve *mStocksRepositoryMockReserve) When(ctx context.Context, items []dao.Item) *StocksRepositoryMockReserveExpectation {
+func (mmReserve *mStocksRepositoryMockReserve) When(ctx context.Context, items []model.Item) *StocksRepositoryMockReserveExpectation {
 	if mmReserve.mock.funcReserve != nil {
 		mmReserve.mock.t.Fatalf("StocksRepositoryMock.Reserve mock is already set by Set")
 	}
@@ -1176,7 +1176,7 @@ func (mmReserve *mStocksRepositoryMockReserve) invocationsDone() bool {
 }
 
 // Reserve implements loms_service.StocksRepository
-func (mmReserve *StocksRepositoryMock) Reserve(ctx context.Context, items []dao.Item) (err error) {
+func (mmReserve *StocksRepositoryMock) Reserve(ctx context.Context, items []model.Item) (err error) {
 	mm_atomic.AddUint64(&mmReserve.beforeReserveCounter, 1)
 	defer mm_atomic.AddUint64(&mmReserve.afterReserveCounter, 1)
 
@@ -1318,13 +1318,13 @@ type StocksRepositoryMockUpdateExpectation struct {
 // StocksRepositoryMockUpdateParams contains parameters of the StocksRepository.Update
 type StocksRepositoryMockUpdateParams struct {
 	ctx   context.Context
-	stock dao.Stock
+	stock model.Stock
 }
 
 // StocksRepositoryMockUpdateParamPtrs contains pointers to parameters of the StocksRepository.Update
 type StocksRepositoryMockUpdateParamPtrs struct {
 	ctx   *context.Context
-	stock *dao.Stock
+	stock *model.Stock
 }
 
 // StocksRepositoryMockUpdateResults contains results of the StocksRepository.Update
@@ -1333,7 +1333,7 @@ type StocksRepositoryMockUpdateResults struct {
 }
 
 // Expect sets up expected params for StocksRepository.Update
-func (mmUpdate *mStocksRepositoryMockUpdate) Expect(ctx context.Context, stock dao.Stock) *mStocksRepositoryMockUpdate {
+func (mmUpdate *mStocksRepositoryMockUpdate) Expect(ctx context.Context, stock model.Stock) *mStocksRepositoryMockUpdate {
 	if mmUpdate.mock.funcUpdate != nil {
 		mmUpdate.mock.t.Fatalf("StocksRepositoryMock.Update mock is already set by Set")
 	}
@@ -1379,7 +1379,7 @@ func (mmUpdate *mStocksRepositoryMockUpdate) ExpectCtxParam1(ctx context.Context
 }
 
 // ExpectStockParam2 sets up expected param stock for StocksRepository.Update
-func (mmUpdate *mStocksRepositoryMockUpdate) ExpectStockParam2(stock dao.Stock) *mStocksRepositoryMockUpdate {
+func (mmUpdate *mStocksRepositoryMockUpdate) ExpectStockParam2(stock model.Stock) *mStocksRepositoryMockUpdate {
 	if mmUpdate.mock.funcUpdate != nil {
 		mmUpdate.mock.t.Fatalf("StocksRepositoryMock.Update mock is already set by Set")
 	}
@@ -1401,7 +1401,7 @@ func (mmUpdate *mStocksRepositoryMockUpdate) ExpectStockParam2(stock dao.Stock) 
 }
 
 // Inspect accepts an inspector function that has same arguments as the StocksRepository.Update
-func (mmUpdate *mStocksRepositoryMockUpdate) Inspect(f func(ctx context.Context, stock dao.Stock)) *mStocksRepositoryMockUpdate {
+func (mmUpdate *mStocksRepositoryMockUpdate) Inspect(f func(ctx context.Context, stock model.Stock)) *mStocksRepositoryMockUpdate {
 	if mmUpdate.mock.inspectFuncUpdate != nil {
 		mmUpdate.mock.t.Fatalf("Inspect function is already set for StocksRepositoryMock.Update")
 	}
@@ -1425,7 +1425,7 @@ func (mmUpdate *mStocksRepositoryMockUpdate) Return(err error) *StocksRepository
 }
 
 // Set uses given function f to mock the StocksRepository.Update method
-func (mmUpdate *mStocksRepositoryMockUpdate) Set(f func(ctx context.Context, stock dao.Stock) (err error)) *StocksRepositoryMock {
+func (mmUpdate *mStocksRepositoryMockUpdate) Set(f func(ctx context.Context, stock model.Stock) (err error)) *StocksRepositoryMock {
 	if mmUpdate.defaultExpectation != nil {
 		mmUpdate.mock.t.Fatalf("Default expectation is already set for the StocksRepository.Update method")
 	}
@@ -1440,7 +1440,7 @@ func (mmUpdate *mStocksRepositoryMockUpdate) Set(f func(ctx context.Context, sto
 
 // When sets expectation for the StocksRepository.Update which will trigger the result defined by the following
 // Then helper
-func (mmUpdate *mStocksRepositoryMockUpdate) When(ctx context.Context, stock dao.Stock) *StocksRepositoryMockUpdateExpectation {
+func (mmUpdate *mStocksRepositoryMockUpdate) When(ctx context.Context, stock model.Stock) *StocksRepositoryMockUpdateExpectation {
 	if mmUpdate.mock.funcUpdate != nil {
 		mmUpdate.mock.t.Fatalf("StocksRepositoryMock.Update mock is already set by Set")
 	}
@@ -1480,7 +1480,7 @@ func (mmUpdate *mStocksRepositoryMockUpdate) invocationsDone() bool {
 }
 
 // Update implements loms_service.StocksRepository
-func (mmUpdate *StocksRepositoryMock) Update(ctx context.Context, stock dao.Stock) (err error) {
+func (mmUpdate *StocksRepositoryMock) Update(ctx context.Context, stock model.Stock) (err error) {
 	mm_atomic.AddUint64(&mmUpdate.beforeUpdateCounter, 1)
 	defer mm_atomic.AddUint64(&mmUpdate.afterUpdateCounter, 1)
 

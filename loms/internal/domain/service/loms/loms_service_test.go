@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 )
 
 type suite struct {
@@ -53,10 +53,10 @@ func TestLomsService_CreateOrder(t *testing.T) {
 		s := newSuite(t)
 
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 10, UserID: 7, Status: "new", Items: []dao.Item{{SkuID: 2, Count: 1}, {SkuID: 1, Count: 3}}}
+		order := model.Order{ID: 10, UserID: 7, Status: "new", Items: []model.Item{{SkuID: 2, Count: 1}, {SkuID: 1, Count: 3}}}
 
 		s.or.InsertMock.
-			Expect(ctx, dao.Order{UserID: order.UserID, Status: dao.OrderStatusNew, Items: order.Items}).
+			Expect(ctx, model.Order{UserID: order.UserID, Status: model.OrderStatusNew, Items: order.Items}).
 			Return(order, nil)
 
 		s.sr.ReserveMock.
@@ -64,8 +64,8 @@ func TestLomsService_CreateOrder(t *testing.T) {
 			Return(nil)
 
 		s.or.UpdateStatusByIDMock.
-			Expect(ctx, order.ID, dao.OrderStatusNew, dao.OrderStatusAwaitingPayment).
-			Return(dao.Order{ID: order.ID, UserID: order.UserID, Status: dao.OrderStatusAwaitingPayment}, nil)
+			Expect(ctx, order.ID, model.OrderStatusNew, model.OrderStatusAwaitingPayment).
+			Return(model.Order{ID: order.ID, UserID: order.UserID, Status: model.OrderStatusAwaitingPayment}, nil)
 
 		id, err := s.sut.CreateOrder(context.Background(), 7, order.Items)
 		require.NoError(t, err)
@@ -77,10 +77,10 @@ func TestLomsService_CreateOrder(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 10, UserID: 7, Status: dao.OrderStatusNew, Items: []dao.Item{{SkuID: 100, Count: 1}}}
+		order := model.Order{ID: 10, UserID: 7, Status: model.OrderStatusNew, Items: []model.Item{{SkuID: 100, Count: 1}}}
 
 		s.or.InsertMock.
-			Expect(ctx, dao.Order{UserID: order.UserID, Status: dao.OrderStatusNew, Items: order.Items}).
+			Expect(ctx, model.Order{UserID: order.UserID, Status: model.OrderStatusNew, Items: order.Items}).
 			Return(order, nil)
 
 		s.sr.ReserveMock.
@@ -98,10 +98,10 @@ func TestLomsService_CreateOrder(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 77, UserID: 7, Status: dao.OrderStatusNew, Items: []dao.Item{{SkuID: 1, Count: 999}}}
+		order := model.Order{ID: 77, UserID: 7, Status: model.OrderStatusNew, Items: []model.Item{{SkuID: 1, Count: 999}}}
 
 		s.or.InsertMock.
-			Expect(ctx, dao.Order{UserID: order.UserID, Status: dao.OrderStatusNew, Items: order.Items}).
+			Expect(ctx, model.Order{UserID: order.UserID, Status: model.OrderStatusNew, Items: order.Items}).
 			Return(order, nil)
 
 		s.sr.ReserveMock.
@@ -109,8 +109,8 @@ func TestLomsService_CreateOrder(t *testing.T) {
 			Return(repository.ErrStockLimitIsNotEnough)
 
 		s.or.UpdateStatusByIDMock.
-			Expect(ctx, order.ID, dao.OrderStatusNew, dao.OrderStatusFailed).
-			Return(dao.Order{ID: order.ID, UserID: order.UserID, Status: dao.OrderStatusFailed}, nil)
+			Expect(ctx, order.ID, model.OrderStatusNew, model.OrderStatusFailed).
+			Return(model.Order{ID: order.ID, UserID: order.UserID, Status: model.OrderStatusFailed}, nil)
 
 		id, err := s.sut.CreateOrder(context.Background(), order.UserID, order.Items)
 		assert.Error(t, err)
@@ -126,7 +126,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 77, UserID: 7, Status: dao.OrderStatusAwaitingPayment, Items: []dao.Item{{SkuID: 1, Count: 999}}}
+		order := model.Order{ID: 77, UserID: 7, Status: model.OrderStatusAwaitingPayment, Items: []model.Item{{SkuID: 1, Count: 999}}}
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
@@ -135,8 +135,8 @@ func TestLomsService_OrderPay(t *testing.T) {
 		s.sr.ApplyMock.Expect(ctx, order.Items).Return(nil)
 
 		s.or.UpdateStatusByIDMock.
-			Expect(ctx, order.ID, dao.OrderStatusAwaitingPayment, dao.OrderStatusPaid).
-			Return(dao.Order{ID: order.ID, UserID: order.UserID, Status: dao.OrderStatusPaid}, nil)
+			Expect(ctx, order.ID, model.OrderStatusAwaitingPayment, model.OrderStatusPaid).
+			Return(model.Order{ID: order.ID, UserID: order.UserID, Status: model.OrderStatusPaid}, nil)
 
 		err := s.sut.PayOrder(context.Background(), order.ID)
 		require.NoError(t, err)
@@ -151,7 +151,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
-			Return(dao.Order{}, repository.ErrNotFound)
+			Return(model.Order{}, repository.ErrNotFound)
 
 		err := s.sut.PayOrder(context.Background(), orderID)
 		require.Error(t, err)
@@ -167,7 +167,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
-			Return(dao.Order{ID: orderID, Status: dao.OrderStatusNew}, nil)
+			Return(model.Order{ID: orderID, Status: model.OrderStatusNew}, nil)
 
 		err := s.sut.PayOrder(context.Background(), orderID)
 		require.Error(t, err)
@@ -183,7 +183,7 @@ func TestLomsService_OrderPay(t *testing.T) {
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
-			Return(dao.Order{ID: orderID, Status: dao.OrderStatusPaid}, nil)
+			Return(model.Order{ID: orderID, Status: model.OrderStatusPaid}, nil)
 
 		err := s.sut.PayOrder(context.Background(), orderID)
 		require.NoError(t, err)
@@ -198,7 +198,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 10, Status: dao.OrderStatusCancelled, Items: []dao.Item{{SkuID: 5, Count: 3}}}
+		order := model.Order{ID: 10, Status: model.OrderStatusCancelled, Items: []model.Item{{SkuID: 5, Count: 3}}}
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, int64(10)).
@@ -213,15 +213,15 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 10, Status: dao.OrderStatusAwaitingPayment, Items: []dao.Item{{SkuID: 5, Count: 3}}}
+		order := model.Order{ID: 10, Status: model.OrderStatusAwaitingPayment, Items: []model.Item{{SkuID: 5, Count: 3}}}
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
 			Return(order, nil)
 
 		s.or.UpdateStatusByIDMock.
-			Expect(ctx, order.ID, dao.OrderStatusAwaitingPayment, dao.OrderStatusCancelled).
-			Return(dao.Order{ID: order.ID, Status: dao.OrderStatusCancelled, Items: order.Items}, nil)
+			Expect(ctx, order.ID, model.OrderStatusAwaitingPayment, model.OrderStatusCancelled).
+			Return(model.Order{ID: order.ID, Status: model.OrderStatusCancelled, Items: order.Items}, nil)
 
 		s.sr.CancelMock.
 			Expect(ctx, order.Items).
@@ -236,7 +236,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 
 		s := newSuite(t)
 		ctx := minimock.AnyContext
-		order := dao.Order{ID: 10, Status: dao.OrderStatusNew, Items: []dao.Item{{SkuID: 5, Count: 3}}}
+		order := model.Order{ID: 10, Status: model.OrderStatusNew, Items: []model.Item{{SkuID: 5, Count: 3}}}
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, order.ID).
@@ -256,7 +256,7 @@ func TestServer_OrderCancel_Awaiting_OK(t *testing.T) {
 
 		s.or.GetForUpdateMock.
 			Expect(ctx, orderID).
-			Return(dao.Order{}, repository.ErrNotFound)
+			Return(model.Order{}, repository.ErrNotFound)
 
 		err := s.sut.CancelOrder(context.Background(), orderID)
 		require.Error(t, err)

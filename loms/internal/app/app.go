@@ -10,6 +10,7 @@ import (
 	order_repository "route256/loms/internal/domain/repository/order"
 	stock_repository "route256/loms/internal/domain/repository/stock"
 	loms_service "route256/loms/internal/domain/service/loms"
+	order_event_service "route256/loms/internal/domain/service/order_event"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
 	"route256/loms/internal/infra/interceptors"
@@ -135,13 +136,15 @@ func NewApp(configPath string) (*App, error) {
 		return nil, fmt.Errorf("unknown LOMS_STORAGE=%q (use 'postgres' or 'memory')", storage)
 	}
 
-	kProducer, err := kafka.NewProducer([]string{cfg.Kafka.Brokers}, cfg.Kafka.Topic)
+	kProducer, kProducerCloseFunc, err := newKafkaProducer(cfg)
 	if err != nil {
-		return nil, errors.Wrap(err, "kafka.NewProducer")
+		return nil, err
 	}
-	app.closeFuncs = append(app.closeFuncs, func() { _ = kProducer.Close() })
+	app.closeFuncs = append(app.closeFuncs, kProducerCloseFunc)
 
-	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer, kProducer)
+	orderEventService := order_event_service.NewOrderEventService(cfg.Kafka.Topic, kProducer)
+
+	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer, orderEventService)
 
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler(
@@ -255,4 +258,17 @@ func (a *App) Run(ctx context.Context) error {
 
 	logger.Infow("starting LOMS: gRPC %s, HTTP %s", a.grpcAddr, a.httpAddr)
 	return <-errCh
+}
+
+func newKafkaProducer(cfg *config.Config) (*kafka.Producer, func(), error) {
+	producerConfig := kafka.ProducerConfig{
+		Brokers: []string{cfg.Kafka.Brokers},
+		Client:  appName,
+		Retries: 100,
+	}
+	kProducer, err := kafka.NewProducer(producerConfig)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "kafka.NewProducer")
+	}
+	return kProducer, func() { _ = kProducer.Close() }, nil
 }

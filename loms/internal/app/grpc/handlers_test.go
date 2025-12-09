@@ -2,7 +2,7 @@ package grpc_test
 
 import (
 	grpc_test "route256/loms/internal/app/grpc/minimock"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"route256/loms/internal/domain/repository"
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/pkg/api/loms/v1"
@@ -65,7 +65,7 @@ func TestServer_OrderCreate(t *testing.T) {
 		}
 
 		td.lomsServiceMock.CreateOrderMock.
-			Expect(context.Background(), int64(7), []dao.Item{{SkuID: 2, Count: 1}, {SkuID: 1, Count: 3}}).
+			Expect(context.Background(), int64(7), []model.Item{{SkuID: 2, Count: 1}, {SkuID: 1, Count: 3}}).
 			Return(10, nil)
 
 		resp, err := td.server.OrderCreate(context.Background(), req)
@@ -84,7 +84,7 @@ func TestServer_OrderCreate(t *testing.T) {
 		}
 
 		td.lomsServiceMock.CreateOrderMock.
-			Expect(context.Background(), int64(42), []dao.Item{{SkuID: 100, Count: 1}}).
+			Expect(context.Background(), int64(42), []model.Item{{SkuID: 100, Count: 1}}).
 			Return(0, repository.ErrNotFound)
 
 		resp, err := td.server.OrderCreate(context.Background(), req)
@@ -102,7 +102,7 @@ func TestServer_OrderCreate(t *testing.T) {
 		}
 
 		td.lomsServiceMock.CreateOrderMock.
-			Expect(context.Background(), int64(5), []dao.Item{{SkuID: 1, Count: 999}}).
+			Expect(context.Background(), int64(5), []model.Item{{SkuID: 1, Count: 999}}).
 			Return(0, repository.ErrStockLimitIsNotEnough)
 
 		resp, err := td.server.OrderCreate(context.Background(), req)
@@ -120,11 +120,11 @@ func TestServer_OrderInfo(t *testing.T) {
 
 		td.lomsServiceMock.GetOrderInfoMock.
 			Expect(context.Background(), int64(999)).
-			Return(dao.Order{
+			Return(model.Order{
 				ID:     999,
 				UserID: 1,
-				Status: dao.OrderStatusAwaitingPayment,
-				Items:  []dao.Item{{SkuID: 1, Count: 1}, {SkuID: 2, Count: 2}, {SkuID: 3, Count: 7}},
+				Status: model.OrderStatusAwaitingPayment,
+				Items:  []model.Item{{SkuID: 1, Count: 1}, {SkuID: 2, Count: 2}, {SkuID: 3, Count: 7}},
 			}, nil)
 
 		resp, err := td.server.OrderInfo(context.Background(), &loms.OrderInfoRequest{OrderId: 999})
@@ -132,7 +132,7 @@ func TestServer_OrderInfo(t *testing.T) {
 		require.NotNil(t, resp)
 
 		assert.EqualValues(t, 1, resp.GetUserId())
-		assert.Equal(t, dao.OrderStatusAwaitingPayment.String(), resp.GetStatus())
+		assert.Equal(t, model.OrderStatusAwaitingPayment.String(), resp.GetStatus())
 
 		// не имеет смысла после того как перенесли сортировку в репозиторий
 		require.Len(t, resp.GetItems(), 3)
@@ -147,7 +147,7 @@ func TestServer_OrderInfo(t *testing.T) {
 
 		td.lomsServiceMock.GetOrderInfoMock.
 			Expect(context.Background(), int64(123)).
-			Return(dao.Order{}, repository.ErrNotFound)
+			Return(model.Order{}, repository.ErrNotFound)
 
 		resp, err := td.server.OrderInfo(context.Background(), &loms.OrderInfoRequest{OrderId: 123})
 		require.Nil(t, resp)

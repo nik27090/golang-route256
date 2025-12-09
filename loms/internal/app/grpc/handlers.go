@@ -3,7 +3,7 @@ package grpc
 import (
 	"context"
 	"errors"
-	"route256/loms/internal/domain/dao"
+	"route256/loms/internal/domain/model"
 	"route256/loms/internal/domain/repository"
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/logger"
@@ -15,8 +15,8 @@ import (
 
 //go:generate minimock -i LomsService -o ./minimock/loms_service_mock.go -n LomsServiceMock -p grpc_test
 type LomsService interface {
-	CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error)
-	GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error)
+	CreateOrder(ctx context.Context, userID int64, items []model.Item) (int64, error)
+	GetOrderInfo(ctx context.Context, orderID int64) (model.Order, error)
 	PayOrder(ctx context.Context, orderID int64) error
 	CancelOrder(ctx context.Context, orderID int64) error
 	GetStockInfo(ctx context.Context, skuID int64) (uint32, error)
@@ -115,10 +115,10 @@ func (s *Server) StocksInfo(ctx context.Context, req *loms.StocksInfoRequest) (*
 	return &loms.StocksInfoResponse{Count: stocksAvailable}, nil
 }
 
-func toDaoItems(items []*loms.Item) []dao.Item {
-	res := make([]dao.Item, 0, len(items))
+func toDaoItems(items []*loms.Item) []model.Item {
+	res := make([]model.Item, 0, len(items))
 	for _, it := range items {
-		res = append(res, dao.Item{
+		res = append(res, model.Item{
 			SkuID: it.Sku,
 			Count: it.Count,
 		})
@@ -126,7 +126,7 @@ func toDaoItems(items []*loms.Item) []dao.Item {
 	return res
 }
 
-func toDtoItems(items []dao.Item) []*loms.Item {
+func toDtoItems(items []model.Item) []*loms.Item {
 	res := make([]*loms.Item, 0, len(items))
 	for _, it := range items {
 		res = append(res, &loms.Item{

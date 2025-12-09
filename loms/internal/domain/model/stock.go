@@ -1,4 +1,4 @@
-package dao
+package model
 
 type Stock struct {
 	SkuID         int64  `json:"sku"`

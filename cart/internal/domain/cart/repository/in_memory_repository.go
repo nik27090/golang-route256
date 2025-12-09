@@ -41,6 +41,8 @@ func (r *InMemoryRepository) AddItem(_ context.Context, item model.Item) error {
 func (r *InMemoryRepository) GetItemsByUserID(_ context.Context, userID uint64) ([]model.Item, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	s := "asdf"
+	a := []rune(s)
 
 	skus, ok := r.data[userID]
 	if !ok || len(skus) == 0 {
