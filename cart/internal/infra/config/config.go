@@ -15,6 +15,8 @@ type Config struct {
 		Host  string `yaml:"host"`
 		Port  int    `yaml:"port"`
 		Token string `yaml:"token"`
+		Limit int    `yaml:"limit"`
+		Burst int    `yaml:"burst"`
 	} `yaml:"product_service"`
 	LomsService struct {
 		Host string `yaml:"host"`

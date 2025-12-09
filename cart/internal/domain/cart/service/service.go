@@ -23,6 +23,7 @@ type Repository interface {
 type ProductService interface {
 	GetOneProductBySku(ctx context.Context, sku uint64) (*model.Product, error)
 	GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error)
+	GetManyProductsBySkus(ctx context.Context, skus []uint64) ([]model.Product, error)
 }
 
 //go:generate minimock -i route256/cart/internal/domain/cart/service.LomsClientInterface -o ./minimock/loms_client_mock.go -n LomsClientInterfaceMock -p service_test
@@ -79,14 +80,28 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 		return nil, model.ErrCartNotFound
 	}
 
+	skus := make([]uint64, 0, len(items))
+	for _, it := range items {
+		skus = append(skus, it.SkuID)
+	}
+
+	products, err := cs.productService.GetManyProductsBySkus(ctx, skus)
+	if err != nil {
+		return nil, err
+	}
+	prodMap := make(map[uint64]model.Product, len(products))
+	for _, p := range products {
+		prodMap[p.Sku] = p
+	}
+
 	resp := dto.CartResponse{
 		Items: make([]dto.CartItem, 0, len(items)),
 	}
 	var total uint64
 	for _, item := range items {
-		p, err := cs.productService.GetOneProductBySku(ctx, item.SkuID)
-		if err != nil {
-			return nil, err
+		p, ok := prodMap[item.SkuID]
+		if !ok {
+			return nil, fmt.Errorf("IllegalStateException sku with id: %d, not found", item.SkuID)
 		}
 
 		if item.Count > math.MaxUint32 {

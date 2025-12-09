@@ -9,8 +9,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"route256/cart/internal/infra/sync/errgroup"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"route256/cart/internal/domain/model"
@@ -27,6 +29,8 @@ type Opts struct {
 	Host    string
 	Port    int
 	Token   string
+	Limit   int
+	Burst   int
 	Timeout time.Duration
 }
 
@@ -63,9 +67,15 @@ func New(opts Opts) (*ProductService, error) {
 		Delay: 150 * time.Millisecond,
 	}
 
+	limiter := roud_trippers.NewLimiter(opts.Limit, opts.Burst)
+	rateLimiter := &roud_trippers.RateLimitTransport{
+		Base:    rt,
+		Limiter: limiter,
+	}
+
 	return &ProductService{
 		http: &http.Client{
-			Transport: rt,
+			Transport: rateLimiter,
 			Timeout:   opts.Timeout,
 		},
 		baseURL: baseURL,
@@ -101,6 +111,36 @@ func (c *ProductService) GetOneProductBySku(ctx context.Context, sku uint64) (*m
 	default:
 		return nil, fmt.Errorf("product-service unexpected status %d", resp.StatusCode)
 	}
+}
+
+func (c *ProductService) GetManyProductsBySkus(ctx context.Context, skus []uint64) ([]model.Product, error) {
+	res := make([]model.Product, len(skus))
+	if len(skus) == 0 {
+		return res, nil
+	}
+
+	grp := errgroup.WithContext(ctx)
+	var mu sync.Mutex
+
+	for i, sku := range skus {
+		i, sku := i, sku
+		grp.Go(func(ctx context.Context) error {
+			p, err := c.GetOneProductBySku(ctx, sku)
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			res[i] = *p
+			mu.Unlock()
+			return nil
+		})
+	}
+
+	if err := grp.Wait(); err != nil {
+		return nil, err
+	}
+
+	return res, nil
 }
 
 func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterSku uint64) ([]model.Product, error) {
