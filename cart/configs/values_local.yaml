@@ -2,10 +2,11 @@ service:
   host: 0.0.0.0
   port: 8080
   workers: 5
+  log_level: info
 
 jaeger:
-  host: localhost
-  port: 6831
+  host: jaeger
+  port: 4318
 
 product_service:
   host: product-service

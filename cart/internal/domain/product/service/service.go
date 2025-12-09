@@ -5,18 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"route256/cart/internal/infra/logger"
 	"route256/cart/internal/infra/sync/errgroup"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
 	"route256/cart/internal/domain/model"
-	"route256/cart/internal/infra/http/roud_trippers"
+	"route256/cart/internal/infra/http/round_trippers"
 )
 
 type ProductService struct {
@@ -52,12 +54,19 @@ func New(opts Opts) (*ProductService, error) {
 	}
 
 	baseTransport := http.DefaultTransport
-	authed := &roud_trippers.AuthTransport{
-		Token: opts.Token,
-		Base:  baseTransport,
+
+	traced := otelhttp.NewTransport(baseTransport)
+
+	mrt := &round_trippers.MetricsRoundTripper{
+		Base: traced,
 	}
 
-	rt := &roud_trippers.RetryTransport{
+	authed := &round_trippers.AuthTransport{
+		Token: opts.Token,
+		Base:  mrt,
+	}
+
+	rt := &round_trippers.RetryTransport{
 		Base:       authed,
 		MaxRetries: 3,
 		RetryStatuses: map[int]struct{}{
@@ -67,8 +76,8 @@ func New(opts Opts) (*ProductService, error) {
 		Delay: 150 * time.Millisecond,
 	}
 
-	limiter := roud_trippers.NewLimiter(opts.Limit, opts.Burst)
-	rateLimiter := &roud_trippers.RateLimitTransport{
+	limiter := round_trippers.NewLimiter(opts.Limit, opts.Burst)
+	rateLimiter := &round_trippers.RateLimitTransport{
 		Base:    rt,
 		Limiter: limiter,
 	}
@@ -92,13 +101,13 @@ func (c *ProductService) GetOneProductBySku(ctx context.Context, sku uint64) (*m
 	if err != nil {
 		return nil, err
 	}
+	req = round_trippers.WithExternalRouteLabel(req, "GET /product/{sku}")
 
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	log.Printf("product-service response status: %s", resp.Status)
 	switch resp.StatusCode {
 	case http.StatusOK:
 		var product model.Product
@@ -109,6 +118,7 @@ func (c *ProductService) GetOneProductBySku(ctx context.Context, sku uint64) (*m
 	case http.StatusNotFound:
 		return nil, model.ErrProductNotFound
 	default:
+		logger.ErrorwCtx(ctx, "Unexpected status", "path", path, "status", resp.Status)
 		return nil, fmt.Errorf("product-service unexpected status %d", resp.StatusCode)
 	}
 }
@@ -171,6 +181,7 @@ func (c *ProductService) GetProducts(ctx context.Context, count int, startAfterS
 		return nil, model.ErrProductNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
+		logger.ErrorwCtx(ctx, "Unexpected status", "path", u.String(), "status", resp.Status)
 		return nil, fmt.Errorf("product-service unexpected status %d", resp.StatusCode)
 	}
 

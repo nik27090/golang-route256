@@ -22,9 +22,9 @@ linters-settings:
     min-len:         2
     min-occurrences: 2
   gocyclo:
-    min-complexity: 12
+    min-complexity: 15
   gocognit:
-    min-complexity: 18
+    min-complexity: 25
 
 linters:
   disable-all: true

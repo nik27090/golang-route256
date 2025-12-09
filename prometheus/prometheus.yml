@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: cart
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["cart:8080"]
+
+  - job_name: loms
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["loms:8084"]

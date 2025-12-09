@@ -3,8 +3,6 @@ package app
 import (
 	_ "embed"
 	"fmt"
-	"log"
-	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -14,9 +12,20 @@ import (
 	loms_service "route256/loms/internal/domain/service/loms"
 	"route256/loms/internal/infra/config"
 	postgres "route256/loms/internal/infra/db"
+	"route256/loms/internal/infra/interceptors"
+	"route256/loms/internal/infra/logger"
+	"route256/loms/internal/infra/middlewares"
+	"route256/loms/internal/infra/tracing"
 	"route256/loms/pkg/api/loms/v1"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/metadata"
+
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/go-openapi/runtime/middleware"
 	"golang.org/x/net/context"
@@ -44,6 +53,7 @@ var swaggerDoc []byte
 const (
 	postgresStorage = "postgres"
 	memoryStorage   = "memory"
+	appName         = "loms"
 )
 
 func NewApp(configPath string) (*App, error) {
@@ -52,21 +62,31 @@ func NewApp(configPath string) (*App, error) {
 		return nil, errors.Wrap(err, "config.LoadConfig")
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	}))
-	slog.SetDefault(logger)
-
 	app := &App{
 		grpcAddr: net.JoinHostPort(cfg.Service.Host, fmt.Sprint(cfg.Service.GrpcPort)),
 		httpAddr: net.JoinHostPort(cfg.Service.Host, fmt.Sprint(cfg.Service.HTTPPort)),
+	}
+
+	logLevel := cfg.Service.LogLevel
+	syncLogger, err := logger.Init(appName, logLevel)
+	if err != nil {
+		panic("logger.Init")
+	}
+
+	app.closeFuncs = append(app.closeFuncs, func() {
+		_ = syncLogger()
+	})
+
+	tm, _, err := tracing.Init(context.Background(), appName, cfg.Jaeger.Host, cfg.Jaeger.Port)
+	if err != nil {
+		logger.Fatalw("tracing.Init", "err", err)
 	}
 
 	storage := strings.ToLower(os.Getenv("LOMS_STORAGE"))
 	if storage == "" {
 		storage = postgresStorage
 	}
-	slog.Info("initializing repositories", "storage", storage)
+	logger.Infow("init storage", "storage", storage)
 
 	var (
 		orderRepository  loms_service.OrderRepository
@@ -102,21 +122,31 @@ func NewApp(configPath string) (*App, error) {
 				replicaPool = rp
 				app.closeFuncs = append(app.closeFuncs, rp.Close)
 			} else {
-				slog.Warn("fallback to master for reads; cannot open replica", "err", err)
+				logger.Warnw("fallback to master for reads, cannot open replica", "err", err)
 			}
 		}
 
-		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool)
-		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool)
+		orderRepository = order_repository.NewPostgresOrderRepository(masterPool, replicaPool, tm.Tracer)
+		stocksRepository = stock_repository.NewPostgresStocksRepository(masterPool, replicaPool, tm.Tracer)
 
 		txManager = postgres.NewTxManager(masterPool)
 	default:
 		return nil, fmt.Errorf("unknown LOMS_STORAGE=%q (use 'postgres' or 'memory')", storage)
 	}
 
-	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager)
+	lomsService := loms_service.NewLomsService(orderRepository, stocksRepository, txManager, tm.Tracer)
 
-	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(grpcApp.ValidationInterceptor()))
+	grpcServer := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler(
+			otelgrpc.WithTracerProvider(tm.Provider),
+			otelgrpc.WithPropagators(tm.Propagator),
+		)),
+		grpc.ChainUnaryInterceptor(
+			interceptors.ValidationInterceptor(),
+			interceptors.RequestIDUnaryInterceptor(),
+			interceptors.LoggingUnaryInterceptor(),
+			interceptors.MetricsUnaryInterceptor(),
+		))
 	reflection.Register(grpcServer)
 	lomsHandler := grpcApp.NewServer(lomsService)
 	loms.RegisterLomsServer(grpcServer, lomsHandler)
@@ -124,12 +154,28 @@ func NewApp(configPath string) (*App, error) {
 	conn, err := grpc.NewClient(
 		"dns:///"+app.grpcAddr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler(
+			otelgrpc.WithTracerProvider(tm.Provider),
+			otelgrpc.WithPropagators(tm.Propagator))),
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	mux := runtime.NewServeMux()
+	mux := runtime.NewServeMux(
+		runtime.WithIncomingHeaderMatcher(func(key string) (string, bool) {
+			if strings.EqualFold(key, logger.RequestIDHeader) {
+				return logger.RequestIDHeader, true
+			}
+			return runtime.DefaultHeaderMatcher(key)
+		}),
+		runtime.WithMetadata(func(_ context.Context, r *http.Request) metadata.MD {
+			if id := r.Header.Get(logger.RequestIDHeader); id != "" {
+				return metadata.Pairs(logger.RequestIDHeader, id)
+			}
+			return nil
+		}),
+	)
 	err = loms.RegisterLomsHandler(context.Background(), mux, conn)
 	if err != nil {
 		return nil, err
@@ -149,9 +195,20 @@ func NewApp(configPath string) (*App, error) {
 	httpMux.Handle("/swagger", swaggerUI)
 	httpMux.Handle("/", mux)
 
+	httpMux.Handle("/metrics", promhttp.Handler())
+
+	otelHTTP := otelhttp.NewHandler(httpMux, "http.gateway",
+		otelhttp.WithTracerProvider(tm.Provider),
+		otelhttp.WithPropagators(tm.Propagator),
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			return r.URL.Path != "/metrics"
+		}),
+	)
+
+	wrapped := middlewares.RequestID(middlewares.HTTPLogging(otelHTTP))
 	httpServer := &http.Server{
 		Addr:              app.httpAddr,
-		Handler:           httpMux,
+		Handler:           wrapped,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -189,6 +246,6 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	log.Printf("starting LOMS: gRPC %s, HTTP %s", a.grpcAddr, a.httpAddr)
+	logger.Infow("starting LOMS: gRPC %s, HTTP %s", a.grpcAddr, a.httpAddr)
 	return <-errCh
 }

@@ -3,11 +3,12 @@ package stock_repository
 import (
 	"context"
 	"errors"
-
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
 	postgres "route256/loms/internal/infra/db"
 	dbgen "route256/loms/internal/infra/db/gen"
+	"route256/loms/internal/infra/metrics"
+	"route256/loms/internal/infra/tracing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,17 +16,26 @@ import (
 
 type PostgresStocksRepository struct {
 	q *dbgen.Queries
+	t tracing.Tracer
 }
 
-func NewPostgresStocksRepository(master, replica *pgxpool.Pool) *PostgresStocksRepository {
+func NewPostgresStocksRepository(master, replica *pgxpool.Pool, tracer tracing.Tracer) *PostgresStocksRepository {
 	if replica == nil {
 		replica = master
 	}
-	return &PostgresStocksRepository{q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica})}
+	return &PostgresStocksRepository{
+		q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica}),
+		t: tracer,
+	}
 }
 
 func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.Stock, error) {
+	ctx, span := r.t.Start(ctx, "psql_GetStockByID")
+	defer span.End()
+
 	ctx = postgres.WithRead(ctx)
+
+	ctx = postgres.WithMethod(ctx, metrics.Select)
 	s, err := r.q.GetStock(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -41,6 +51,10 @@ func (r *PostgresStocksRepository) GetByID(ctx context.Context, id int64) (dao.S
 }
 
 func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) error {
+	ctx, span := r.t.Start(ctx, "psql_UpdateStock")
+	defer span.End()
+
+	ctx = postgres.WithMethod(ctx, metrics.Update)
 	return r.q.UpdateStock(ctx, dbgen.UpdateStockParams{
 		SkuID:         st.SkuID,
 		TotalCount:    int32(st.TotalCount),    // #nosec G115
@@ -49,6 +63,9 @@ func (r *PostgresStocksRepository) Update(ctx context.Context, st dao.Stock) err
 }
 
 func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_ReserveStock")
+	defer span.End()
+
 	skus := make([]int64, 0, len(items))
 	needs := make([]int32, 0, len(items))
 	needBySKU := make(map[int64]int32, len(items))
@@ -59,6 +76,7 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 		needBySKU[it.SkuID] += n
 	}
 
+	ctx = postgres.WithMethod(ctx, metrics.Select)
 	rows, err := r.q.GetStocksForUpdate(ctx, skus)
 	if err != nil {
 		return err
@@ -74,6 +92,7 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 		}
 	}
 
+	ctx = postgres.WithMethod(ctx, metrics.Insert)
 	return r.q.IncReserve(ctx, dbgen.IncReserveParams{
 		SkuIds: skus,
 		Needs:  needs,
@@ -81,6 +100,9 @@ func (r *PostgresStocksRepository) Reserve(ctx context.Context, items []dao.Item
 }
 
 func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_ApplyReserveStock")
+	defer span.End()
+
 	if len(items) == 0 {
 		return nil
 	}
@@ -93,6 +115,7 @@ func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) 
 		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
 
+	ctx = postgres.WithMethod(ctx, metrics.Update)
 	return r.q.Apply(ctx, dbgen.ApplyParams{
 		SkuID: skus,
 		Needs: counts,
@@ -100,6 +123,9 @@ func (r *PostgresStocksRepository) Apply(ctx context.Context, items []dao.Item) 
 }
 
 func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item) error {
+	ctx, span := r.t.Start(ctx, "psql_CancelReserveStock")
+	defer span.End()
+
 	if len(items) == 0 {
 		return nil
 	}
@@ -110,6 +136,7 @@ func (r *PostgresStocksRepository) Cancel(ctx context.Context, items []dao.Item)
 		skus = append(skus, it.SkuID)
 		counts = append(counts, int32(it.Count)) // #nosec G115
 	}
+	ctx = postgres.WithMethod(ctx, metrics.Update)
 	return r.q.DecReserve(ctx, dbgen.DecReserveParams{
 		SkuID: skus,
 		Needs: counts,

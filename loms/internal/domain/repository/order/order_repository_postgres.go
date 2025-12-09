@@ -3,11 +3,12 @@ package order_repository
 import (
 	"context"
 	"errors"
-
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
 	postgres "route256/loms/internal/infra/db"
 	dbgen "route256/loms/internal/infra/db/gen"
+	"route256/loms/internal/infra/metrics"
+	"route256/loms/internal/infra/tracing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,19 +16,26 @@ import (
 
 type PostgresOrderRepository struct {
 	q *dbgen.Queries
+	t tracing.Tracer
 }
 
-func NewPostgresOrderRepository(master, replica *pgxpool.Pool) *PostgresOrderRepository {
+func NewPostgresOrderRepository(master, replica *pgxpool.Pool, tracer tracing.Tracer) *PostgresOrderRepository {
 	if replica == nil {
 		replica = master
 	}
 	return &PostgresOrderRepository{
 		q: dbgen.New(&postgres.CtxDB{Master: master, Replica: replica}),
+		t: tracer,
 	}
 }
 
 func (r *PostgresOrderRepository) Get(ctx context.Context, id int64) (dao.Order, error) {
+	ctx, span := r.t.Start(ctx, "psql_GetOrderByID")
+	defer span.End()
+
 	ctx = postgres.WithRead(ctx)
+
+	ctx = postgres.WithMethod(ctx, metrics.Select)
 	rows, err := r.q.GetOrder(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -56,6 +64,10 @@ func (r *PostgresOrderRepository) Get(ctx context.Context, id int64) (dao.Order,
 }
 
 func (r *PostgresOrderRepository) GetForUpdate(ctx context.Context, id int64) (dao.Order, error) {
+	ctx, span := r.t.Start(ctx, "psql_GetOrderForUpdate")
+	defer span.End()
+
+	ctx = postgres.WithMethod(ctx, metrics.Select)
 	rows, err := r.q.GetOrderForUpdate(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -84,6 +96,10 @@ func (r *PostgresOrderRepository) GetForUpdate(ctx context.Context, id int64) (d
 }
 
 func (r *PostgresOrderRepository) Insert(ctx context.Context, order dao.Order) (dao.Order, error) {
+	ctx, span := r.t.Start(ctx, "psql_InsertOrder")
+	defer span.End()
+
+	ctx = postgres.WithMethod(ctx, metrics.Select)
 	ins, err := r.q.InsertOrder(ctx, dbgen.InsertOrderParams{
 		UserID: order.UserID,
 		Status: dbgen.OrderStatus(order.Status.String()),
@@ -92,6 +108,7 @@ func (r *PostgresOrderRepository) Insert(ctx context.Context, order dao.Order) (
 		return dao.Order{}, err
 	}
 
+	ctx = postgres.WithMethod(ctx, metrics.Insert)
 	for _, it := range order.Items {
 		if err := r.q.InsertOrderItem(ctx, dbgen.InsertOrderItemParams{
 			OrderID: ins.ID,
@@ -111,6 +128,10 @@ func (r *PostgresOrderRepository) Insert(ctx context.Context, order dao.Order) (
 }
 
 func (r *PostgresOrderRepository) UpdateStatusByID(ctx context.Context, id int64, oldStatus, newStatus dao.OrderStatus) (dao.Order, error) {
+	ctx, span := r.t.Start(ctx, "psql_UpdateStatusByID")
+	defer span.End()
+
+	ctx = postgres.WithMethod(ctx, metrics.Update)
 	upd, err := r.q.UpdateOrderStatusCAS(ctx, dbgen.UpdateOrderStatusCASParams{
 		ID:        id,
 		OldStatus: dbgen.OrderStatus(oldStatus.String()),

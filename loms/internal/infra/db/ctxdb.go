@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"math/rand"
+	"route256/loms/internal/infra/metrics"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -17,6 +19,7 @@ const (
 )
 
 type roleKey struct{}
+type metodyKey struct{}
 
 func WithRead(ctx context.Context) context.Context {
 	return context.WithValue(ctx, roleKey{}, RoleRead)
@@ -30,6 +33,17 @@ func roleFromCtx(ctx context.Context) Role {
 		return v
 	}
 	return RoleWrite
+}
+
+func WithMethod(ctx context.Context, method string) context.Context {
+	return context.WithValue(ctx, metodyKey{}, method)
+}
+
+func methodFromCtx(ctx context.Context) string {
+	if v, ok := ctx.Value(metodyKey{}).(string); ok {
+		return v
+	}
+	return "unknown"
 }
 
 type CtxDB struct {
@@ -65,12 +79,39 @@ func (c *CtxDB) pick(ctx context.Context) dbtx {
 	}
 }
 
-func (c *CtxDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+func (c *CtxDB) Exec(ctx context.Context, sql string, args ...any) (ct pgconn.CommandTag, err error) {
+	metrics.PostgresRequestIncrement(methodFromCtx(ctx))
+	defer func(now time.Time) {
+		var status string
+		if err == nil {
+			status = metrics.DBStatusOk
+		} else {
+			status = metrics.DBStatusError
+		}
+		metrics.PostgresRequestDuration(methodFromCtx(ctx), status, time.Since(now))
+	}(time.Now())
+
 	return c.pick(ctx).Exec(ctx, sql, args...)
 }
-func (c *CtxDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+func (c *CtxDB) Query(ctx context.Context, sql string, args ...any) (r pgx.Rows, err error) {
+	metrics.PostgresRequestIncrement(methodFromCtx(ctx))
+	defer func(now time.Time) {
+		var status string
+		if err == nil {
+			status = metrics.DBStatusOk
+		} else {
+			status = metrics.DBStatusError
+		}
+		metrics.PostgresRequestDuration(methodFromCtx(ctx), status, time.Since(now))
+	}(time.Now())
+
 	return c.pick(ctx).Query(ctx, sql, args...)
 }
-func (c *CtxDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+func (c *CtxDB) QueryRow(ctx context.Context, sql string, args ...any) (r pgx.Row) {
+	metrics.PostgresRequestIncrement(methodFromCtx(ctx))
+	defer func(now time.Time) {
+		metrics.PostgresRequestDuration(methodFromCtx(ctx), metrics.DBStatusOk, time.Since(now))
+	}(time.Now())
+
 	return c.pick(ctx).QueryRow(ctx, sql, args...)
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"route256/loms/internal/domain/dao"
 	"route256/loms/internal/domain/repository"
+	"route256/loms/internal/infra/tracing"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -37,17 +38,22 @@ type LomsService struct {
 	orderRepository OrderRepository
 	stockRepository StocksRepository
 	txManager       TxManager
+	tracer          tracing.Tracer
 }
 
-func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository, tx TxManager) *LomsService {
+func NewLomsService(orderRepository OrderRepository, stockRepository StocksRepository, tx TxManager, tracer tracing.Tracer) *LomsService {
 	return &LomsService{
 		orderRepository: orderRepository,
 		stockRepository: stockRepository,
 		txManager:       tx,
+		tracer:          tracer,
 	}
 }
 
 func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.Item) (int64, error) {
+	ctx, span := l.tracer.Start(ctx, "CreateOrder")
+	defer span.End()
+
 	var newID int64
 	var reserveErr error
 	err := l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
@@ -88,6 +94,9 @@ func (l LomsService) CreateOrder(ctx context.Context, userID int64, items []dao.
 }
 
 func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order, error) {
+	ctx, span := l.tracer.Start(ctx, "GetOrderInfo")
+	defer span.End()
+
 	order, err := l.orderRepository.Get(ctx, orderID)
 	if err != nil {
 		return dao.Order{}, err
@@ -97,6 +106,9 @@ func (l LomsService) GetOrderInfo(ctx context.Context, orderID int64) (dao.Order
 }
 
 func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
+	ctx, span := l.tracer.Start(ctx, "PayOrder")
+	defer span.End()
+
 	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
@@ -118,6 +130,9 @@ func (l LomsService) PayOrder(ctx context.Context, orderID int64) error {
 }
 
 func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
+	ctx, span := l.tracer.Start(ctx, "CancelOrder")
+	defer span.End()
+
 	return l.txManager.WithReadCommitted(ctx, func(ctx context.Context) error {
 		order, err := l.orderRepository.GetForUpdate(ctx, orderID)
 		if err != nil {
@@ -138,6 +153,9 @@ func (l LomsService) CancelOrder(ctx context.Context, orderID int64) error {
 }
 
 func (l LomsService) GetStockInfo(ctx context.Context, skuID int64) (uint32, error) {
+	ctx, span := l.tracer.Start(ctx, "GetStockInfo")
+	defer span.End()
+
 	stock, err := l.stockRepository.GetByID(ctx, skuID)
 	if err != nil {
 		return 0, err

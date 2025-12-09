@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"route256/cart/internal/app/server"
 	csmock "route256/cart/internal/app/server/minimock"
+	"route256/cart/internal/infra/tracing"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,8 +27,9 @@ func newSuite(t *testing.T) *suite {
 	t.Helper()
 	mc := minimock.NewController(t)
 	cs := csmock.NewCartServiceMock(mc)
+	tracer := tracing.NewNoop().Tracer
 
-	s := server.New(cs)
+	s := server.New(cs, tracer)
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /user/{"+server.UserID+"}/cart", s.GetCartHandler)

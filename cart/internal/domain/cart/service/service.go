@@ -3,10 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"route256/cart/internal/domain/model"
 	"route256/cart/internal/dto"
+	"route256/cart/internal/infra/logger"
+	"route256/cart/internal/infra/tracing"
 	"route256/cart/pkg/loms/v1"
 	"sort"
 )
@@ -36,13 +37,17 @@ type CartService struct {
 	repository     Repository
 	productService ProductService
 	lomsClient     LomsClientInterface
+	tracer         tracing.Tracer
 }
 
-func New(repository Repository, productService ProductService, lomsClient LomsClientInterface) *CartService {
-	return &CartService{repository: repository, productService: productService, lomsClient: lomsClient}
+func New(repository Repository, productService ProductService, lomsClient LomsClientInterface, tracer tracing.Tracer) *CartService {
+	return &CartService{repository: repository, productService: productService, lomsClient: lomsClient, tracer: tracer}
 }
 
 func (cs *CartService) AddItemToCart(ctx context.Context, item model.Item) error {
+	ctx, span := cs.tracer.Start(ctx, "AddItemToCart")
+	defer span.End()
+
 	_, err := cs.productService.GetOneProductBySku(ctx, item.SkuID)
 	if err != nil {
 		return err
@@ -72,6 +77,9 @@ func (cs *CartService) AddItemToCart(ctx context.Context, item model.Item) error
 }
 
 func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartResponse, error) {
+	ctx, span := cs.tracer.Start(ctx, "GetCart")
+	defer span.End()
+
 	items, err := cs.repository.GetItemsByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -105,13 +113,13 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 		}
 
 		if item.Count > math.MaxUint32 {
-			slog.Error("count overflow", "count", item.Count)
+			logger.ErrorwCtx(ctx, "count overflow", "count", item.Count)
 			return nil, fmt.Errorf("count overflow: %d", item.Count)
 		}
 		count := uint32(item.Count) // #nosec G115 — проверку на переполнение сделали выше
 
 		if p.Sku > math.MaxInt64 {
-			slog.Error("sku overflow", "sku", p.Sku)
+			logger.ErrorwCtx(ctx, "sku overflow", "sku", p.Sku)
 			return nil, fmt.Errorf("sku overflow: %d", p.Sku)
 		}
 		s := int64(p.Sku) // #nosec G115 — проверку на переполнение сделали выше
@@ -131,14 +139,23 @@ func (cs *CartService) GetCart(ctx context.Context, userID uint64) (*dto.CartRes
 }
 
 func (cs *CartService) ClearCartByUserID(ctx context.Context, userID uint64) error {
+	ctx, span := cs.tracer.Start(ctx, "ClearCartByUserID")
+	defer span.End()
+
 	return cs.repository.DeleteItemsByUserID(ctx, userID)
 }
 
 func (cs *CartService) DeleteItemFromCart(ctx context.Context, userID uint64, skuID uint64) error {
+	ctx, span := cs.tracer.Start(ctx, "DeleteItemFromCart")
+	defer span.End()
+
 	return cs.repository.DeleteItem(ctx, userID, skuID)
 }
 
 func (cs *CartService) Checkout(ctx context.Context, userID int64) (int64, error) {
+	ctx, span := cs.tracer.Start(ctx, "Checkout")
+	defer span.End()
+
 	items, err := cs.repository.GetItemsByUserID(ctx, uint64(userID))
 	if err != nil {
 		return 0, err
@@ -155,7 +172,7 @@ func (cs *CartService) Checkout(ctx context.Context, userID int64) (int64, error
 	}
 
 	if err := cs.repository.DeleteItemsByUserID(ctx, uint64(userID)); err != nil {
-		slog.Error("delete items by user id", "user_id", userID, "error", err)
+		logger.ErrorwCtx(ctx, "delete items by user id", "error", err)
 		return 0, err
 	}
 
